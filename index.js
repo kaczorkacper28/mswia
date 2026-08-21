@@ -2,7 +2,11 @@ const {
     Client,
     GatewayIntentBits,
     ChannelType,
-    PermissionFlagsBits
+    PermissionFlagsBits,
+    EmbedBuilder,
+    ActionRowBuilder,
+    ButtonBuilder,
+    ButtonStyle
 } = require("discord.js");
 
 require("dotenv").config();
@@ -15,7 +19,7 @@ const TOKEN = process.env.TOKEN;
 const GUILD_ID = process.env.GUILD_ID;
 
 if (!TOKEN || !GUILD_ID) {
-    console.error("❌ Brakuje TOKEN lub GUILD_ID w Variables na Renderze.");
+    console.error("❌ Brakuje TOKEN lub GUILD_ID w Variables.");
     process.exit(1);
 }
 
@@ -55,14 +59,10 @@ const ROLES = [
 ];
 
 // ======================================================
-// STRUKTURA SERWERA
+// STRUKTURA
 // ======================================================
 
 const STRUCTURE = [
-
-    // --------------------------------------------------
-    // INFORMACJE
-    // --------------------------------------------------
 
     {
         category: "📌 INFORMACJE",
@@ -75,10 +75,6 @@ const STRUCTURE = [
             "📌・ważne-informacje"
         ]
     },
-
-    // --------------------------------------------------
-    // MSWiA
-    // --------------------------------------------------
 
     {
         category: "🏛️ MINISTERSTWO MSWiA",
@@ -93,10 +89,6 @@ const STRUCTURE = [
         ]
     },
 
-    // --------------------------------------------------
-    // KIEROWNICTWO
-    // --------------------------------------------------
-
     {
         category: "👑 KIEROWNICTWO",
         channels: [
@@ -107,10 +99,6 @@ const STRUCTURE = [
             "🔒・kanał-kierownictwa"
         ]
     },
-
-    // --------------------------------------------------
-    // POLICJA
-    // --------------------------------------------------
 
     {
         category: "👮 POLICJA",
@@ -123,10 +111,6 @@ const STRUCTURE = [
         ]
     },
 
-    // --------------------------------------------------
-    // PSP
-    // --------------------------------------------------
-
     {
         category: "🚒 PAŃSTWOWA STRAŻ POŻARNA",
         channels: [
@@ -137,10 +121,6 @@ const STRUCTURE = [
             "📊・raporty-psp"
         ]
     },
-
-    // --------------------------------------------------
-    // PRM
-    // --------------------------------------------------
 
     {
         category: "🚑 PAŃSTWOWE RATOWNICTWO MEDYCZNE",
@@ -153,10 +133,6 @@ const STRUCTURE = [
         ]
     },
 
-    // --------------------------------------------------
-    // GDDKiA
-    // --------------------------------------------------
-
     {
         category: "🛣️ GDDKiA",
         channels: [
@@ -167,10 +143,6 @@ const STRUCTURE = [
             "📊・raporty-gddkia"
         ]
     },
-
-    // --------------------------------------------------
-    // SŁUŻBA WIĘZIENNA
-    // --------------------------------------------------
 
     {
         category: "⛓️ SŁUŻBA WIĘZIENNA",
@@ -183,10 +155,6 @@ const STRUCTURE = [
         ]
     },
 
-    // --------------------------------------------------
-    // STRAŻ GRANICZNA
-    // --------------------------------------------------
-
     {
         category: "🛂 STRAŻ GRANICZNA",
         channels: [
@@ -197,10 +165,6 @@ const STRUCTURE = [
             "📊・raporty-sg"
         ]
     },
-
-    // --------------------------------------------------
-    // AWB
-    // --------------------------------------------------
 
     {
         category: "🕵️ AWB",
@@ -213,10 +177,6 @@ const STRUCTURE = [
         ]
     },
 
-    // --------------------------------------------------
-    // SORD
-    // --------------------------------------------------
-
     {
         category: "🚦 STOŁECZNY OŚRODEK RUCHU DROGOWEGO",
         channels: [
@@ -227,10 +187,6 @@ const STRUCTURE = [
             "📊・raporty-sord"
         ]
     },
-
-    // --------------------------------------------------
-    // OBYWATELE
-    // --------------------------------------------------
 
     {
         category: "👥 OBYWATELE",
@@ -243,10 +199,6 @@ const STRUCTURE = [
         ]
     },
 
-    // --------------------------------------------------
-    // TICKETY
-    // --------------------------------------------------
-
     {
         category: "🎫 TICKETY",
         channels: [
@@ -258,10 +210,6 @@ const STRUCTURE = [
             "🔒・archiwum-ticketów"
         ]
     },
-
-    // --------------------------------------------------
-    // ADMINISTRACJA
-    // --------------------------------------------------
 
     {
         category: "🔐 ADMINISTRACJA",
@@ -279,23 +227,20 @@ const STRUCTURE = [
 // KANAŁY GŁOSOWE
 // ======================================================
 
-const VOICE_STRUCTURE = {
-    category: "🔊 KANAŁY GŁOSOWE",
-    channels: [
-        "🔊・Poczekalnia",
-        "🏛️・MSWiA",
-        "👑・Gabinet Ministra",
-        "⭐・Kierownictwo",
-        "👮・Policja",
-        "🚒・PSP",
-        "🚑・PRM",
-        "🛣️・GDDKiA",
-        "⛓️・Służba Więzienna",
-        "🛂・Straż Graniczna",
-        "🕵️・AWB",
-        "🚦・SORD"
-    ]
-};
+const VOICE_STRUCTURE = [
+    "🔊・Poczekalnia",
+    "🏛️・MSWiA",
+    "👑・Gabinet Ministra",
+    "⭐・Kierownictwo",
+    "👮・Policja",
+    "🚒・PSP",
+    "🚑・PRM",
+    "🛣️・GDDKiA",
+    "⛓️・Służba Więzienna",
+    "🛂・Straż Graniczna",
+    "🕵️・AWB",
+    "🚦・SORD"
+];
 
 // ======================================================
 // TWORZENIE RÓL
@@ -303,7 +248,7 @@ const VOICE_STRUCTURE = {
 
 async function createRoles(guild) {
 
-    console.log("🔄 Tworzenie ról...");
+    console.log("🔄 Sprawdzanie ról...");
 
     for (const roleName of ROLES) {
 
@@ -311,24 +256,21 @@ async function createRoles(guild) {
             role => role.name === roleName
         );
 
-        if (exists) {
-            console.log(`⏭️ Rola już istnieje: ${roleName}`);
-            continue;
-        }
+        if (exists) continue;
 
         try {
 
             await guild.roles.create({
                 name: roleName,
-                reason: "Automatyczne tworzenie serwera MSWiA"
+                reason: "Konfiguracja serwera MSWiA"
             });
 
-            console.log(`✅ Utworzono rolę: ${roleName}`);
+            console.log(`✅ Rola: ${roleName}`);
 
         } catch (error) {
 
             console.error(
-                `❌ Błąd przy tworzeniu roli ${roleName}:`,
+                `❌ Rola ${roleName}:`,
                 error.message
             );
         }
@@ -336,12 +278,12 @@ async function createRoles(guild) {
 }
 
 // ======================================================
-// TWORZENIE KANAŁÓW TEKSTOWYCH
+// TWORZENIE STRUKTURY
 // ======================================================
 
-async function createTextStructure(guild) {
+async function createStructure(guild) {
 
-    console.log("🔄 Tworzenie kanałów tekstowych...");
+    console.log("🔄 Tworzenie struktury...");
 
     for (const section of STRUCTURE) {
 
@@ -353,24 +295,12 @@ async function createTextStructure(guild) {
 
         if (!category) {
 
-            try {
+            category = await guild.channels.create({
+                name: section.category,
+                type: ChannelType.GuildCategory
+            });
 
-                category = await guild.channels.create({
-                    name: section.category,
-                    type: ChannelType.GuildCategory
-                });
-
-                console.log(`📁 Utworzono: ${section.category}`);
-
-            } catch (error) {
-
-                console.error(
-                    `❌ Błąd kategorii ${section.category}:`,
-                    error.message
-                );
-
-                continue;
-            }
+            console.log(`📁 ${section.category}`);
         }
 
         for (const channelName of section.channels) {
@@ -382,216 +312,443 @@ async function createTextStructure(guild) {
                     channel.parentId === category.id
             );
 
-            if (exists) {
-                console.log(`⏭️ Kanał już istnieje: ${channelName}`);
-                continue;
-            }
+            if (exists) continue;
 
-            try {
+            await guild.channels.create({
+                name: channelName,
+                type: ChannelType.GuildText,
+                parent: category.id
+            });
 
-                await guild.channels.create({
-                    name: channelName,
-                    type: ChannelType.GuildText,
-                    parent: category.id
-                });
-
-                console.log(`   💬 ${channelName}`);
-
-            } catch (error) {
-
-                console.error(
-                    `   ❌ Błąd ${channelName}:`,
-                    error.message
-                );
-            }
+            console.log(`   💬 ${channelName}`);
         }
     }
-}
 
-// ======================================================
-// TWORZENIE KANAŁÓW GŁOSOWYCH
-// ======================================================
+    // Kategoria głosowa
 
-async function createVoiceStructure(guild) {
-
-    console.log("🔄 Tworzenie kanałów głosowych...");
-
-    let category = guild.channels.cache.find(
+    let voiceCategory = guild.channels.cache.find(
         channel =>
             channel.type === ChannelType.GuildCategory &&
-            channel.name === VOICE_STRUCTURE.category
+            channel.name === "🔊 KANAŁY GŁOSOWE"
     );
 
-    if (!category) {
+    if (!voiceCategory) {
 
-        category = await guild.channels.create({
-            name: VOICE_STRUCTURE.category,
+        voiceCategory = await guild.channels.create({
+            name: "🔊 KANAŁY GŁOSOWE",
             type: ChannelType.GuildCategory
         });
-
-        console.log(`📁 Utworzono: ${VOICE_STRUCTURE.category}`);
     }
 
-    for (const channelName of VOICE_STRUCTURE.channels) {
+    for (const channelName of VOICE_STRUCTURE) {
 
         const exists = guild.channels.cache.find(
             channel =>
                 channel.type === ChannelType.GuildVoice &&
                 channel.name === channelName &&
-                channel.parentId === category.id
+                channel.parentId === voiceCategory.id
         );
 
-        if (exists) {
-            console.log(`⏭️ Kanał głosowy istnieje: ${channelName}`);
-            continue;
-        }
+        if (exists) continue;
 
-        try {
-
-            await guild.channels.create({
-                name: channelName,
-                type: ChannelType.GuildVoice,
-                parent: category.id
-            });
-
-            console.log(`   🔊 ${channelName}`);
-
-        } catch (error) {
-
-            console.error(
-                `❌ Błąd kanału głosowego ${channelName}:`,
-                error.message
-            );
-        }
+        await guild.channels.create({
+            name: channelName,
+            type: ChannelType.GuildVoice,
+            parent: voiceCategory.id
+        });
     }
 }
 
 // ======================================================
-// USTAWIENIA KANAŁÓW
+// PANEL TICKETÓW
 // ======================================================
 
-async function configureChannels(guild) {
+async function setupTicketPanel(guild) {
 
-    console.log("🔐 Konfigurowanie kanałów...");
+    const channel = guild.channels.cache.find(
+        channel =>
+            channel.type === ChannelType.GuildText &&
+            channel.name === "🎫・stwórz-ticket"
+    );
+
+    if (!channel) {
+        console.log("❌ Nie znaleziono kanału ticketów.");
+        return;
+    }
+
+    const messages = await channel.messages.fetch({
+        limit: 50
+    }).catch(() => null);
+
+    if (messages) {
+
+        const oldPanel = messages.find(
+            message =>
+                message.author.id === client.user.id &&
+                message.embeds.length > 0 &&
+                message.components.length > 0
+        );
+
+        if (oldPanel) {
+            console.log("⏭️ Panel ticketów już istnieje.");
+            return;
+        }
+    }
+
+    const embed = new EmbedBuilder()
+        .setTitle("🎫 CENTRUM TICKETÓW MSWiA")
+        .setDescription(
+            "Potrzebujesz pomocy?\n\n" +
+            "Kliknij przycisk **Utwórz ticket**, aby rozpocząć prywatną rozmowę z administracją.\n\n" +
+            "📩 **Rekrutacja**\n" +
+            "❓ **Pomoc**\n" +
+            "📢 **Kontakt z MSWiA**\n" +
+            "⚠️ **Skarga**"
+        )
+        .setColor(0x1E90FF)
+        .setFooter({
+            text: "MSWiA • Centrum zgłoszeń"
+        });
+
+    const button = new ButtonBuilder()
+        .setCustomId("mswia_create_ticket")
+        .setLabel("Utwórz ticket")
+        .setEmoji("🎫")
+        .setStyle(ButtonStyle.Primary);
+
+    const row = new ActionRowBuilder()
+        .addComponents(button);
+
+    await channel.send({
+        embeds: [embed],
+        components: [row]
+    });
+
+    console.log("✅ Panel ticketów został utworzony.");
+}
+
+// ======================================================
+// LOGI
+// ======================================================
+
+async function sendTicketLog(guild, text) {
+
+    const channel = guild.channels.cache.find(
+        channel =>
+            channel.type === ChannelType.GuildText &&
+            channel.name === "🎫・logi-ticketów"
+    );
+
+    if (!channel) return;
+
+    await channel.send({
+        content: text
+    }).catch(() => {});
+}
+
+// ======================================================
+// TWORZENIE TICKETU
+// ======================================================
+
+async function createTicket(interaction) {
+
+    const guild = interaction.guild;
+    const user = interaction.user;
+
+    const ticketCategory = guild.channels.cache.find(
+        channel =>
+            channel.type === ChannelType.GuildCategory &&
+            channel.name === "🎫 TICKETY"
+    );
+
+    if (!ticketCategory) {
+
+        await interaction.reply({
+            content: "❌ Nie znaleziono kategorii ticketów.",
+            ephemeral: true
+        });
+
+        return;
+    }
+
+    // Sprawdzanie istniejącego ticketu po ID użytkownika
+
+    const existingTicket = guild.channels.cache.find(
+        channel =>
+            channel.type === ChannelType.GuildText &&
+            channel.parentId === ticketCategory.id &&
+            channel.topic === `ticket:${user.id}`
+    );
+
+    if (existingTicket) {
+
+        await interaction.reply({
+            content:
+                `❌ Masz już otwarty ticket: ${existingTicket}`,
+            ephemeral: true
+        });
+
+        return;
+    }
 
     const adminRole = guild.roles.cache.find(
         role => role.name === "🔧 Administrator"
     );
 
-    const everyone = guild.roles.everyone;
+    const moderatorRole = guild.roles.cache.find(
+        role => role.name === "🛠️ Moderator"
+    );
 
-    if (!adminRole) {
-        console.log("⚠️ Nie znaleziono roli Administrator.");
-        return;
-    }
-
-    // Kanały, które mają być tylko do odczytu
-    const readOnlyChannels = [
-        "📢・ogłoszenia",
-        "📜・regulamin",
-        "📢・komunikaty-mswia",
-        "📜・zarządzenia-mswia",
-        "📢・aktualności",
-        "📌・ważne-informacje"
+    const permissionOverwrites = [
+        {
+            id: guild.roles.everyone.id,
+            deny: [
+                PermissionFlagsBits.ViewChannel
+            ]
+        },
+        {
+            id: user.id,
+            allow: [
+                PermissionFlagsBits.ViewChannel,
+                PermissionFlagsBits.SendMessages,
+                PermissionFlagsBits.ReadMessageHistory,
+                PermissionFlagsBits.AttachFiles,
+                PermissionFlagsBits.EmbedLinks
+            ]
+        }
     ];
 
-    for (const channelName of readOnlyChannels) {
+    if (adminRole) {
 
-        const channel = guild.channels.cache.find(
-            c =>
-                c.type === ChannelType.GuildText &&
-                c.name === channelName
-        );
-
-        if (!channel) continue;
-
-        try {
-
-            await channel.permissionOverwrites.edit(
-                everyone,
-                {
-                    SendMessages: false,
-                    AddReactions: false
-                }
-            );
-
-            await channel.permissionOverwrites.edit(
-                adminRole,
-                {
-                    SendMessages: true,
-                    AddReactions: true
-                }
-            );
-
-            console.log(`🔒 Ustawiono kanał: ${channelName}`);
-
-        } catch (error) {
-
-            console.error(
-                `❌ Nie udało się ustawić ${channelName}:`,
-                error.message
-            );
-        }
+        permissionOverwrites.push({
+            id: adminRole.id,
+            allow: [
+                PermissionFlagsBits.ViewChannel,
+                PermissionFlagsBits.SendMessages,
+                PermissionFlagsBits.ReadMessageHistory,
+                PermissionFlagsBits.ManageMessages
+            ]
+        });
     }
+
+    if (moderatorRole) {
+
+        permissionOverwrites.push({
+            id: moderatorRole.id,
+            allow: [
+                PermissionFlagsBits.ViewChannel,
+                PermissionFlagsBits.SendMessages,
+                PermissionFlagsBits.ReadMessageHistory
+            ]
+        });
+    }
+
+    const safeName = user.username
+        .toLowerCase()
+        .replace(/[^a-z0-9-_]/g, "")
+        .slice(0, 20);
+
+    const ticketChannel = await guild.channels.create({
+        name: `ticket-${safeName}`,
+        type: ChannelType.GuildText,
+        parent: ticketCategory.id,
+        topic: `ticket:${user.id}`,
+        permissionOverwrites
+    });
+
+    const embed = new EmbedBuilder()
+        .setTitle("🎫 TICKET MSWiA")
+        .setDescription(
+            `Witaj ${user}!\n\n` +
+            "Opisz dokładnie swoją sprawę.\n" +
+            "Administracja odpowie tutaj tak szybko, jak będzie to możliwe.\n\n" +
+            "🔒 Po zakończeniu sprawy kliknij **Zamknij ticket**."
+        )
+        .setColor(0x1E90FF)
+        .setFooter({
+            text: "MSWiA • Centrum zgłoszeń"
+        });
+
+    const closeButton = new ButtonBuilder()
+        .setCustomId("mswia_close_ticket")
+        .setLabel("Zamknij ticket")
+        .setEmoji("🔒")
+        .setStyle(ButtonStyle.Danger);
+
+    const row = new ActionRowBuilder()
+        .addComponents(closeButton);
+
+    await ticketChannel.send({
+        content: `${user}`,
+        embeds: [embed],
+        components: [row]
+    });
+
+    await interaction.reply({
+        content:
+            `✅ Ticket został utworzony: ${ticketChannel}`,
+        ephemeral: true
+    });
+
+    await sendTicketLog(
+        guild,
+        `🎫 **NOWY TICKET**\n` +
+        `👤 Użytkownik: ${user.tag}\n` +
+        `📁 Kanał: ${ticketChannel.name}`
+    );
 }
 
 // ======================================================
-// GŁÓWNY START
+// ZAMYKANIE TICKETU
+// ======================================================
+
+async function closeTicket(interaction) {
+
+    const channel = interaction.channel;
+
+    if (
+        !channel ||
+        channel.type !== ChannelType.GuildText ||
+        !channel.name.startsWith("ticket-")
+    ) {
+
+        await interaction.reply({
+            content: "❌ To nie jest kanał ticketu.",
+            ephemeral: true
+        });
+
+        return;
+    }
+
+    const guild = interaction.guild;
+
+    await interaction.reply({
+        content:
+            "🔒 Ticket zostanie zamknięty za **5 sekund**."
+    });
+
+    await sendTicketLog(
+        guild,
+        `🔒 **ZAMKNIĘTO TICKET**\n` +
+        `👤 Zamknął: ${interaction.user.tag}\n` +
+        `📁 Kanał: ${channel.name}`
+    );
+
+    setTimeout(async () => {
+
+        await channel.delete().catch(() => {});
+
+    }, 5000);
+}
+
+// ======================================================
+// INTERAKCJE
+// ======================================================
+
+client.on("interactionCreate", async interaction => {
+
+    if (!interaction.isButton()) return;
+
+    try {
+
+        if (interaction.customId === "mswia_create_ticket") {
+
+            await createTicket(interaction);
+            return;
+        }
+
+        if (interaction.customId === "mswia_close_ticket") {
+
+            await closeTicket(interaction);
+            return;
+        }
+
+    } catch (error) {
+
+        console.error("❌ Błąd interakcji:", error);
+
+        if (!interaction.replied && !interaction.deferred) {
+
+            await interaction.reply({
+                content:
+                    "❌ Wystąpił błąd podczas wykonywania operacji.",
+                ephemeral: true
+            }).catch(() => {});
+        }
+    }
+});
+
+// ======================================================
+// NOWY UŻYTKOWNIK
+// ======================================================
+
+client.on("guildMemberAdd", async member => {
+
+    const role = member.guild.roles.cache.find(
+        role => role.name === "👤 Obywatel"
+    );
+
+    if (role) {
+
+        await member.roles.add(role).catch(error => {
+            console.error(
+                "❌ Nie udało się nadać roli Obywatel:",
+                error.message
+            );
+        });
+    }
+});
+
+// ======================================================
+// START
 // ======================================================
 
 client.once("ready", async () => {
 
     console.log("");
     console.log("==========================================");
-    console.log("🇵🇱 MSWiA DISCORD SETUP");
+    console.log("🇵🇱 MSWiA BOT");
     console.log("==========================================");
-
-    console.log(`🤖 Bot: ${client.user.tag}`);
+    console.log(`🤖 Zalogowano jako: ${client.user.tag}`);
 
     try {
 
         const guild = await client.guilds.fetch(GUILD_ID);
 
         if (!guild) {
+
             console.error("❌ Nie znaleziono serwera.");
             return;
         }
 
+        await guild.roles.fetch();
+        await guild.channels.fetch();
+
         console.log(`🏛️ Serwer: ${guild.name}`);
-        console.log("");
 
         await createRoles(guild);
 
-        // Odświeżenie cache ról
         await guild.roles.fetch();
 
-        await createTextStructure(guild);
-
-        // Odświeżenie cache kanałów
-        await guild.channels.fetch();
-
-        await createVoiceStructure(guild);
+        await createStructure(guild);
 
         await guild.channels.fetch();
 
-        await configureChannels(guild);
+        // WAŻNE — panel ticketów
+
+        await setupTicketPanel(guild);
+
+        client.user.setActivity("MSWiA 🇵🇱");
 
         console.log("");
         console.log("==========================================");
-        console.log("✅ GOTOWE!");
-        console.log("==========================================");
-        console.log("🇵🇱 Serwer MSWiA został skonfigurowany.");
-        console.log("📁 Kategorie: utworzone");
-        console.log("💬 Kanały tekstowe: utworzone");
-        console.log("🔊 Kanały głosowe: utworzone");
-        console.log("🎖️ Role: utworzone");
+        console.log("✅ MSWiA GOTOWE");
+        console.log("🎫 SYSTEM TICKETÓW AKTYWNY");
         console.log("==========================================");
 
     } catch (error) {
 
-        console.error("");
-        console.error("❌ WYSTĄPIŁ BŁĄD:");
-        console.error(error);
+        console.error("❌ Błąd podczas uruchamiania:", error);
     }
 });
 
