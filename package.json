@@ -1,7 +1,7 @@
 {
   "name": "mswia-discord-bot",
-  "version": "2.0.0",
-  "description": "MSWiA Discord Bot z automatyczną strukturą i systemem ticketów",
+  "version": "3.0.0",
+  "description": "MSWiA Discord Bot - system ticketów i automatyczna rola obywatel",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
