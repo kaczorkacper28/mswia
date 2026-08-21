@@ -1,7 +1,7 @@
 {
-  "name": "mswia-discord-bot",
+  "name": "mswia-server-setup",
   "version": "1.0.0",
-  "description": "Bot MSWiA do automatycznej konfiguracji serwera Discord",
+  "description": "Automatyczne tworzenie serwera MSWiA Discord",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
@@ -11,6 +11,6 @@
     "dotenv": "^17.2.1"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=20"
   }
 }
