@@ -39,7 +39,9 @@ const ROLES = [
     "🏛️ Wiceminister MSWiA",
     "⭐ Dyrektor MSWiA",
     "🛡️ Kierownictwo MSWiA",
-    "📋 Pracownik MSWiA",
+    "👮 Funkcjonariusz",
+    "🆕 Rekrut",
+    "👤 Obywatel",
 
     "👮 Policja",
     "🚒 Państwowa Straż Pożarna",
@@ -49,9 +51,6 @@ const ROLES = [
     "🛂 Straż Graniczna",
     "🕵️ AWB",
     "🚦 Stołeczny Ośrodek Ruchu Drogowego",
-
-    "🆕 Rekrut",
-    "👤 Obywatel",
 
     "🔧 Administrator",
     "🛠️ Moderator",
@@ -353,11 +352,8 @@ const VOICE_CHANNELS = [
 ];
 
 // ======================================================
-// NORMALIZACJA NAZWY KANAŁU
+// NORMALIZACJA
 // ======================================================
-
-// Usuwa emoji, spacje i znaki specjalne.
-// Dzięki temu bot nie przejmuje się emoji przed nazwą.
 
 function normalizeChannelName(name) {
     return name
@@ -368,37 +364,351 @@ function normalizeChannelName(name) {
 }
 
 // ======================================================
-// ZNAJDOWANIE KANAŁU TICKETÓW
+// POBIERANIE ROLI
 // ======================================================
 
-function findTicketPanelChannel(guild) {
-
-    const channels = guild.channels.cache.filter(
-        channel =>
-            channel.type === ChannelType.GuildText
+function getRole(guild, roleName) {
+    return guild.roles.cache.find(
+        role => role.name === roleName
     );
+}
 
-    // Najpierw dokładne sprawdzenie końcówki nazwy.
-    let channel = channels.find(channel => {
+// ======================================================
+// ROLĘ, KTÓRE ZAWSZE MAJĄ DOSTĘP DO ADMINISTRACJI
+// ======================================================
 
-        const normalized = normalizeChannelName(channel.name);
+function getAdminRoles(guild) {
 
-        return normalized.endsWith("stworz-ticket");
-    });
+    return [
+        getRole(guild, "🔧 Administrator"),
+        getRole(guild, "🛠️ Moderator")
+    ].filter(Boolean);
+}
 
-    // Jeżeli nie znaleziono, szukamy jeszcze szerzej.
-    if (!channel) {
+// ======================================================
+// UPRAWNIENIA KATEGORII
+// ======================================================
 
-        channel = channels.find(channel => {
+function getCategoryRoles(categoryName) {
 
-            const normalized = normalizeChannelName(channel.name);
+    // PUBLICZNE
+    if (categoryName === "📌 INFORMACJE") {
+        return [
+            "👑 Minister MSWiA",
+            "🏛️ Wiceminister MSWiA",
+            "⭐ Dyrektor MSWiA",
+            "🛡️ Kierownictwo MSWiA",
+            "👮 Funkcjonariusz",
+            "🆕 Rekrut",
+            "👤 Obywatel",
+            "🔧 Administrator",
+            "🛠️ Moderator",
+            "🤖 Bot"
+        ];
+    }
 
-            return normalized.includes("stworz") &&
-                   normalized.includes("ticket");
+    // MSWIA
+    if (categoryName === "🏛️ MINISTERSTWO MSWiA") {
+        return [
+            "👑 Minister MSWiA",
+            "🏛️ Wiceminister MSWiA",
+            "⭐ Dyrektor MSWiA",
+            "🛡️ Kierownictwo MSWiA",
+            "👮 Funkcjonariusz",
+            "🆕 Rekrut",
+            "🔧 Administrator",
+            "🛠️ Moderator",
+            "🤖 Bot"
+        ];
+    }
+
+    // KIEROWNICTWO
+    if (categoryName === "👑 KIEROWNICTWO") {
+        return [
+            "👑 Minister MSWiA",
+            "🏛️ Wiceminister MSWiA",
+            "⭐ Dyrektor MSWiA",
+            "🛡️ Kierownictwo MSWiA",
+            "🔧 Administrator",
+            "🛠️ Moderator",
+            "🤖 Bot"
+        ];
+    }
+
+    // POLICJA
+    if (categoryName === "👮 POLICJA") {
+        return [
+            "👑 Minister MSWiA",
+            "🏛️ Wiceminister MSWiA",
+            "⭐ Dyrektor MSWiA",
+            "🛡️ Kierownictwo MSWiA",
+            "👮 Policja",
+            "🔧 Administrator",
+            "🛠️ Moderator",
+            "🤖 Bot"
+        ];
+    }
+
+    // PSP
+    if (categoryName === "🚒 PAŃSTWOWA STRAŻ POŻARNA") {
+        return [
+            "👑 Minister MSWiA",
+            "🏛️ Wiceminister MSWiA",
+            "⭐ Dyrektor MSWiA",
+            "🛡️ Kierownictwo MSWiA",
+            "🚒 Państwowa Straż Pożarna",
+            "🔧 Administrator",
+            "🛠️ Moderator",
+            "🤖 Bot"
+        ];
+    }
+
+    // PRM
+    if (categoryName === "🚑 PAŃSTWOWE RATOWNICTWO MEDYCZNE") {
+        return [
+            "👑 Minister MSWiA",
+            "🏛️ Wiceminister MSWiA",
+            "⭐ Dyrektor MSWiA",
+            "🛡️ Kierownictwo MSWiA",
+            "🚑 Państwowe Ratownictwo Medyczne",
+            "🔧 Administrator",
+            "🛠️ Moderator",
+            "🤖 Bot"
+        ];
+    }
+
+    // GDDKIA
+    if (categoryName === "🛣️ GDDKiA") {
+        return [
+            "👑 Minister MSWiA",
+            "🏛️ Wiceminister MSWiA",
+            "⭐ Dyrektor MSWiA",
+            "🛡️ Kierownictwo MSWiA",
+            "🛣️ GDDKiA",
+            "🔧 Administrator",
+            "🛠️ Moderator",
+            "🤖 Bot"
+        ];
+    }
+
+    // SW
+    if (categoryName === "⛓️ SŁUŻBA WIĘZIENNA") {
+        return [
+            "👑 Minister MSWiA",
+            "🏛️ Wiceminister MSWiA",
+            "⭐ Dyrektor MSWiA",
+            "🛡️ Kierownictwo MSWiA",
+            "⛓️ Służba Więzienna",
+            "🔧 Administrator",
+            "🛠️ Moderator",
+            "🤖 Bot"
+        ];
+    }
+
+    // SG
+    if (categoryName === "🛂 STRAŻ GRANICZNA") {
+        return [
+            "👑 Minister MSWiA",
+            "🏛️ Wiceminister MSWiA",
+            "⭐ Dyrektor MSWiA",
+            "🛡️ Kierownictwo MSWiA",
+            "🛂 Straż Graniczna",
+            "🔧 Administrator",
+            "🛠️ Moderator",
+            "🤖 Bot"
+        ];
+    }
+
+    // AWB
+    if (categoryName === "🕵️ AWB") {
+        return [
+            "👑 Minister MSWiA",
+            "🏛️ Wiceminister MSWiA",
+            "⭐ Dyrektor MSWiA",
+            "🛡️ Kierownictwo MSWiA",
+            "🕵️ AWB",
+            "🔧 Administrator",
+            "🛠️ Moderator",
+            "🤖 Bot"
+        ];
+    }
+
+    // SORD
+    if (categoryName === "🚦 STOŁECZNY OŚRODEK RUCHU DROGOWEGO") {
+        return [
+            "👑 Minister MSWiA",
+            "🏛️ Wiceminister MSWiA",
+            "⭐ Dyrektor MSWiA",
+            "🛡️ Kierownictwo MSWiA",
+            "🚦 Stołeczny Ośrodek Ruchu Drogowego",
+            "🔧 Administrator",
+            "🛠️ Moderator",
+            "🤖 Bot"
+        ];
+    }
+
+    // OBYWATELE
+    if (categoryName === "👥 OBYWATELE") {
+        return [
+            "👤 Obywatel",
+            "🆕 Rekrut",
+            "👮 Funkcjonariusz",
+            "👑 Minister MSWiA",
+            "🏛️ Wiceminister MSWiA",
+            "⭐ Dyrektor MSWiA",
+            "🛡️ Kierownictwo MSWiA",
+            "🔧 Administrator",
+            "🛠️ Moderator",
+            "🤖 Bot"
+        ];
+    }
+
+    // TICKETY
+    if (categoryName === "🎫 TICKETY") {
+        return [
+            "👤 Obywatel",
+            "🆕 Rekrut",
+            "👮 Funkcjonariusz",
+            "👑 Minister MSWiA",
+            "🏛️ Wiceminister MSWiA",
+            "⭐ Dyrektor MSWiA",
+            "🛡️ Kierownictwo MSWiA",
+            "🔧 Administrator",
+            "🛠️ Moderator",
+            "🤖 Bot"
+        ];
+    }
+
+    // ADMINISTRACJA
+    if (categoryName === "🔐 ADMINISTRACJA") {
+        return [
+            "👑 Minister MSWiA",
+            "🏛️ Wiceminister MSWiA",
+            "⭐ Dyrektor MSWiA",
+            "🛡️ Kierownictwo MSWiA",
+            "🔧 Administrator",
+            "🛠️ Moderator",
+            "🤖 Bot"
+        ];
+    }
+
+    return [];
+}
+
+// ======================================================
+// BUDOWANIE UPRAWNIEŃ
+// ======================================================
+
+function buildPermissionOverwrites(guild, allowedRoleNames) {
+
+    const overwrites = [
+        {
+            id: guild.roles.everyone.id,
+            deny: [
+                PermissionFlagsBits.ViewChannel
+            ]
+        }
+    ];
+
+    for (const roleName of allowedRoleNames) {
+
+        const role = getRole(guild, roleName);
+
+        if (!role) continue;
+
+        overwrites.push({
+            id: role.id,
+            allow: [
+                PermissionFlagsBits.ViewChannel,
+                PermissionFlagsBits.ReadMessageHistory,
+                PermissionFlagsBits.SendMessages
+            ]
         });
     }
 
-    return channel || null;
+    return overwrites;
+}
+
+// ======================================================
+// USTAWIANIE UPRAWNIEŃ KANAŁÓW
+// ======================================================
+
+async function applyChannelPermissions(guild) {
+
+    console.log("");
+    console.log("🔐 Ustawianie widoczności kanałów...");
+
+    await guild.channels.fetch();
+    await guild.roles.fetch();
+
+    for (const section of STRUCTURE) {
+
+        const category = guild.channels.cache.find(
+            channel =>
+                channel.type === ChannelType.GuildCategory &&
+                channel.name === section.category
+        );
+
+        if (!category) continue;
+
+        const allowedRoles =
+            getCategoryRoles(section.category);
+
+        const overwrites =
+            buildPermissionOverwrites(
+                guild,
+                allowedRoles
+            );
+
+        try {
+
+            await category.permissionOverwrites.set(
+                overwrites,
+                "Automatyczne ustawienie widoczności MSWiA"
+            );
+
+            console.log(
+                `🔐 Kategoria: ${section.category}`
+            );
+
+        } catch (error) {
+
+            console.error(
+                `❌ Błąd uprawnień kategorii ${section.category}:`,
+                error.message
+            );
+        }
+
+        for (const channelName of section.channels) {
+
+            const channel =
+                guild.channels.cache.find(
+                    ch =>
+                        ch.type === ChannelType.GuildText &&
+                        ch.name === channelName &&
+                        ch.parentId === category.id
+                );
+
+            if (!channel) continue;
+
+            try {
+
+                await channel.permissionOverwrites.set(
+                    overwrites,
+                    "Automatyczne ustawienie widoczności MSWiA"
+                );
+
+            } catch (error) {
+
+                console.error(
+                    `❌ Błąd uprawnień #${channel.name}:`,
+                    error.message
+                );
+            }
+        }
+    }
+
+    console.log("✅ Widoczność kanałów ustawiona.");
 }
 
 // ======================================================
@@ -424,7 +734,9 @@ async function createRoles(guild) {
                 reason: "Konfiguracja serwera MSWiA"
             });
 
-            console.log(`✅ Utworzono rolę: ${roleName}`);
+            console.log(
+                `✅ Utworzono rolę: ${roleName}`
+            );
 
         } catch (error) {
 
@@ -446,22 +758,26 @@ async function createStructure(guild) {
 
     for (const section of STRUCTURE) {
 
-        let category = guild.channels.cache.find(
-            channel =>
-                channel.type === ChannelType.GuildCategory &&
-                channel.name === section.category
-        );
+        let category =
+            guild.channels.cache.find(
+                channel =>
+                    channel.type === ChannelType.GuildCategory &&
+                    channel.name === section.category
+            );
 
         if (!category) {
 
             try {
 
-                category = await guild.channels.create({
-                    name: section.category,
-                    type: ChannelType.GuildCategory
-                });
+                category =
+                    await guild.channels.create({
+                        name: section.category,
+                        type: ChannelType.GuildCategory
+                    });
 
-                console.log(`📁 Utworzono: ${section.category}`);
+                console.log(
+                    `📁 Utworzono: ${section.category}`
+                );
 
             } catch (error) {
 
@@ -476,12 +792,13 @@ async function createStructure(guild) {
 
         for (const channelName of section.channels) {
 
-            const exists = guild.channels.cache.find(
-                channel =>
-                    channel.type === ChannelType.GuildText &&
-                    channel.name === channelName &&
-                    channel.parentId === category.id
-            );
+            const exists =
+                guild.channels.cache.find(
+                    channel =>
+                        channel.type === ChannelType.GuildText &&
+                        channel.name === channelName &&
+                        channel.parentId === category.id
+                );
 
             if (exists) continue;
 
@@ -493,7 +810,9 @@ async function createStructure(guild) {
                     parent: category.id
                 });
 
-                console.log(`   💬 ${channelName}`);
+                console.log(
+                    `   💬 ${channelName}`
+                );
 
             } catch (error) {
 
@@ -505,34 +824,39 @@ async function createStructure(guild) {
         }
     }
 
-    // -----------------------------
+    // ==================================================
     // KANAŁY GŁOSOWE
-    // -----------------------------
+    // ==================================================
 
-    let voiceCategory = guild.channels.cache.find(
-        channel =>
-            channel.type === ChannelType.GuildCategory &&
-            channel.name === "🔊 KANAŁY GŁOSOWE"
-    );
+    let voiceCategory =
+        guild.channels.cache.find(
+            channel =>
+                channel.type === ChannelType.GuildCategory &&
+                channel.name === "🔊 KANAŁY GŁOSOWE"
+        );
 
     if (!voiceCategory) {
 
-        voiceCategory = await guild.channels.create({
-            name: "🔊 KANAŁY GŁOSOWE",
-            type: ChannelType.GuildCategory
-        });
+        voiceCategory =
+            await guild.channels.create({
+                name: "🔊 KANAŁY GŁOSOWE",
+                type: ChannelType.GuildCategory
+            });
 
-        console.log("🔊 Utworzono kategorię głosową.");
+        console.log(
+            "🔊 Utworzono kategorię głosową."
+        );
     }
 
     for (const channelName of VOICE_CHANNELS) {
 
-        const exists = guild.channels.cache.find(
-            channel =>
-                channel.type === ChannelType.GuildVoice &&
-                channel.name === channelName &&
-                channel.parentId === voiceCategory.id
-        );
+        const exists =
+            guild.channels.cache.find(
+                channel =>
+                    channel.type === ChannelType.GuildVoice &&
+                    channel.name === channelName &&
+                    channel.parentId === voiceCategory.id
+            );
 
         if (exists) continue;
 
@@ -545,6 +869,47 @@ async function createStructure(guild) {
 }
 
 // ======================================================
+// ZNAJDOWANIE PANELU TICKETÓW
+// ======================================================
+
+function findTicketPanelChannel(guild) {
+
+    const channels =
+        guild.channels.cache.filter(
+            channel =>
+                channel.type === ChannelType.GuildText
+        );
+
+    let channel =
+        channels.find(channel => {
+
+            const normalized =
+                normalizeChannelName(channel.name);
+
+            return normalized.endsWith(
+                "stworz-ticket"
+            );
+        });
+
+    if (!channel) {
+
+        channel =
+            channels.find(channel => {
+
+                const normalized =
+                    normalizeChannelName(channel.name);
+
+                return (
+                    normalized.includes("stworz") &&
+                    normalized.includes("ticket")
+                );
+            });
+    }
+
+    return channel || null;
+}
+
+// ======================================================
 // BUDOWANIE PRZYCISKÓW
 // ======================================================
 
@@ -552,21 +917,37 @@ function buildTicketRows() {
 
     const rows = [];
 
-    // Maksymalnie 5 przycisków w jednym ActionRow.
-    for (let i = 0; i < TICKET_TYPES.length; i += 5) {
+    for (
+        let i = 0;
+        i < TICKET_TYPES.length;
+        i += 5
+    ) {
 
-        const row = new ActionRowBuilder();
+        const row =
+            new ActionRowBuilder();
 
-        const part = TICKET_TYPES.slice(i, i + 5);
+        const part =
+            TICKET_TYPES.slice(
+                i,
+                i + 5
+            );
 
         for (const ticket of part) {
 
             row.addComponents(
                 new ButtonBuilder()
-                    .setCustomId(`ticket_${ticket.id}`)
-                    .setLabel(ticket.label)
-                    .setEmoji(ticket.emoji)
-                    .setStyle(ticket.style)
+                    .setCustomId(
+                        `ticket_${ticket.id}`
+                    )
+                    .setLabel(
+                        ticket.label
+                    )
+                    .setEmoji(
+                        ticket.emoji
+                    )
+                    .setStyle(
+                        ticket.style
+                    )
             );
         }
 
@@ -582,16 +963,13 @@ function buildTicketRows() {
 
 async function setupTicketPanel(guild) {
 
-    const channel = findTicketPanelChannel(guild);
+    const channel =
+        findTicketPanelChannel(guild);
 
     if (!channel) {
 
         console.error(
             "❌ Nie znaleziono kanału ticketów."
-        );
-
-        console.error(
-            "ℹ️ Bot szuka nazwy zawierającej: stwórz-ticket"
         );
 
         return;
@@ -601,31 +979,38 @@ async function setupTicketPanel(guild) {
         `🎫 Znaleziono panel ticketów: #${channel.name}`
     );
 
-    const messages = await channel.messages.fetch({
-        limit: 100
-    }).catch(error => {
+    const messages =
+        await channel.messages.fetch({
+            limit: 100
+        }).catch(error => {
 
-        console.error(
-            "❌ Nie można pobrać wiadomości:",
-            error.message
-        );
+            console.error(
+                "❌ Nie można pobrać wiadomości:",
+                error.message
+            );
 
-        return null;
-    });
+            return null;
+        });
 
     if (messages) {
 
-        const existingPanel = messages.find(
-            message =>
-                message.author.id === client.user.id &&
-                message.embeds.length > 0 &&
-                message.components.length > 0 &&
-                message.components.some(row =>
-                    row.components.some(component =>
-                        component.customId?.startsWith("ticket_")
+        const existingPanel =
+            messages.find(
+                message =>
+                    message.author.id ===
+                        client.user.id &&
+                    message.embeds.length > 0 &&
+                    message.components.length > 0 &&
+                    message.components.some(
+                        row =>
+                            row.components.some(
+                                component =>
+                                    component.customId?.startsWith(
+                                        "ticket_"
+                                    )
+                            )
                     )
-                )
-        );
+            );
 
         if (existingPanel) {
 
@@ -637,26 +1022,30 @@ async function setupTicketPanel(guild) {
         }
     }
 
-    const embed = new EmbedBuilder()
-        .setTitle("🇵🇱 MSWiA • SYSTEM TICKETÓW")
-        .setDescription(
-            "Witaj w centrum obsługi **MSWiA**.\n\n" +
-            "Wybierz poniżej odpowiednią kategorię sprawy.\n\n" +
+    const embed =
+        new EmbedBuilder()
+            .setTitle(
+                "🇵🇱 MSWiA • SYSTEM TICKETÓW"
+            )
+            .setDescription(
+                "Witaj w centrum obsługi **MSWiA**.\n\n" +
+                "Wybierz poniżej odpowiednią kategorię sprawy.\n\n" +
 
-            "**Zasady:**\n" +
-            "• Wybierz właściwy rodzaj ticketu.\n" +
-            "• Nie twórz kilku ticketów w tej samej sprawie.\n" +
-            "• Opisz dokładnie swoją sprawę.\n" +
-            "• W razie potrzeby dołącz dowody lub screeny.\n\n" +
+                "**Zasady:**\n" +
+                "• Wybierz właściwy rodzaj ticketu.\n" +
+                "• Nie twórz kilku ticketów w tej samej sprawie.\n" +
+                "• Opisz dokładnie swoją sprawę.\n" +
+                "• W razie potrzeby dołącz dowody lub screeny.\n\n" +
 
-            "🔒 Po zakończeniu sprawy ticket zostanie zamknięty przez obsługę."
-        )
-        .setColor(0x123B6D)
-        .setFooter({
-            text: "MSWiA • System Ticketów"
-        });
+                "🔒 Po zakończeniu sprawy ticket zostanie zamknięty przez obsługę."
+            )
+            .setColor(0x123B6D)
+            .setFooter({
+                text: "MSWiA • System Ticketów"
+            });
 
-    const rows = buildTicketRows();
+    const rows =
+        buildTicketRows();
 
     await channel.send({
         embeds: [embed],
@@ -674,11 +1063,14 @@ async function setupTicketPanel(guild) {
 
 async function sendTicketLog(guild, text) {
 
-    const logChannel = guild.channels.cache.find(
-        channel =>
-            channel.type === ChannelType.GuildText &&
-            normalizeChannelName(channel.name) === "logi-ticketow"
-    );
+    const logChannel =
+        guild.channels.cache.find(
+            channel =>
+                channel.type === ChannelType.GuildText &&
+                normalizeChannelName(
+                    channel.name
+                ) === "logiticketow"
+        );
 
     if (!logChannel) return;
 
@@ -691,33 +1083,43 @@ async function sendTicketLog(guild, text) {
 // TWORZENIE TICKETU
 // ======================================================
 
-async function createTicket(interaction, ticketType) {
+async function createTicket(
+    interaction,
+    ticketType
+) {
 
-    const guild = interaction.guild;
-    const user = interaction.user;
+    const guild =
+        interaction.guild;
 
-    const category = guild.channels.cache.find(
-        channel =>
-            channel.type === ChannelType.GuildCategory &&
-            normalizeChannelName(channel.name) === "tickety"
-    );
+    const user =
+        interaction.user;
+
+    const category =
+        guild.channels.cache.find(
+            channel =>
+                channel.type === ChannelType.GuildCategory &&
+                normalizeChannelName(
+                    channel.name
+                ) === "tickety"
+        );
 
     if (!category) {
 
         return interaction.reply({
-            content: "❌ Nie znaleziono kategorii ticketów.",
+            content:
+                "❌ Nie znaleziono kategorii ticketów.",
             ephemeral: true
         });
     }
 
-    // Sprawdzanie istniejącego ticketu.
-
-    const existing = guild.channels.cache.find(
-        channel =>
-            channel.type === ChannelType.GuildText &&
-            channel.parentId === category.id &&
-            channel.topic === `ticket:${user.id}`
-    );
+    const existing =
+        guild.channels.cache.find(
+            channel =>
+                channel.type === ChannelType.GuildText &&
+                channel.parentId === category.id &&
+                channel.topic ===
+                    `ticket:${user.id}`
+        );
 
     if (existing) {
 
@@ -728,18 +1130,20 @@ async function createTicket(interaction, ticketType) {
         });
     }
 
-    const adminRole = guild.roles.cache.find(
-        role => role.name === "🔧 Administrator"
-    );
-
-    const moderatorRole = guild.roles.cache.find(
-        role => role.name === "🛠️ Moderator"
-    );
+    const staffRoleNames = [
+        "👑 Minister MSWiA",
+        "🏛️ Wiceminister MSWiA",
+        "⭐ Dyrektor MSWiA",
+        "🛡️ Kierownictwo MSWiA",
+        "🔧 Administrator",
+        "🛠️ Moderator"
+    ];
 
     const permissionOverwrites = [
-
         {
-            id: guild.roles.everyone.id,
+            id:
+                guild.roles.everyone.id,
+
             deny: [
                 PermissionFlagsBits.ViewChannel
             ]
@@ -747,6 +1151,7 @@ async function createTicket(interaction, ticketType) {
 
         {
             id: user.id,
+
             allow: [
                 PermissionFlagsBits.ViewChannel,
                 PermissionFlagsBits.SendMessages,
@@ -757,27 +1162,26 @@ async function createTicket(interaction, ticketType) {
         }
     ];
 
-    if (adminRole) {
+    for (const roleName of staffRoleNames) {
+
+        const role =
+            getRole(
+                guild,
+                roleName
+            );
+
+        if (!role) continue;
 
         permissionOverwrites.push({
-            id: adminRole.id,
+            id: role.id,
+
             allow: [
                 PermissionFlagsBits.ViewChannel,
                 PermissionFlagsBits.SendMessages,
                 PermissionFlagsBits.ReadMessageHistory,
+                PermissionFlagsBits.AttachFiles,
+                PermissionFlagsBits.EmbedLinks,
                 PermissionFlagsBits.ManageMessages
-            ]
-        });
-    }
-
-    if (moderatorRole) {
-
-        permissionOverwrites.push({
-            id: moderatorRole.id,
-            allow: [
-                PermissionFlagsBits.ViewChannel,
-                PermissionFlagsBits.SendMessages,
-                PermissionFlagsBits.ReadMessageHistory
             ]
         });
     }
@@ -785,60 +1189,97 @@ async function createTicket(interaction, ticketType) {
     const safeUsername =
         user.username
             .toLowerCase()
-            .replace(/[^a-z0-9]/g, "")
-            .slice(0, 18) ||
+            .replace(
+                /[^a-z0-9]/g,
+                ""
+            )
+            .slice(
+                0,
+                18
+            ) ||
         "uzytkownik";
 
-    const ticketChannel = await guild.channels.create({
+    const ticketChannel =
+        await guild.channels.create({
 
-        name: `ticket-${safeUsername}`,
+            name:
+                `ticket-${safeUsername}`,
 
-        type: ChannelType.GuildText,
+            type:
+                ChannelType.GuildText,
 
-        parent: category.id,
+            parent:
+                category.id,
 
-        topic: `ticket:${user.id}`,
+            topic:
+                `ticket:${user.id}`,
 
-        permissionOverwrites
-    });
-
-    const embed = new EmbedBuilder()
-        .setTitle(`🎫 ${ticketType.label}`)
-        .setDescription(
-            `Witaj ${user}!\n\n` +
-
-            `**Kategoria:** ${ticketType.label}\n\n` +
-
-            "Opisz dokładnie swoją sprawę.\n" +
-            "Obsługa MSWiA odpowie tutaj tak szybko, jak będzie to możliwe.\n\n" +
-
-            "📎 Możesz przesłać screeny lub inne dowody.\n\n" +
-
-            "🔒 Po zakończeniu sprawy użyj przycisku **Zamknij ticket**."
-        )
-        .setColor(0x123B6D)
-        .setFooter({
-            text: "MSWiA • Centrum Obsługi"
+            permissionOverwrites
         });
 
-    const closeButton = new ButtonBuilder()
-        .setCustomId("close_ticket")
-        .setLabel("Zamknij ticket")
-        .setEmoji("🔒")
-        .setStyle(ButtonStyle.Danger);
+    const embed =
+        new EmbedBuilder()
+            .setTitle(
+                `🎫 ${ticketType.label}`
+            )
+            .setDescription(
+                `Witaj ${user}!\n\n` +
 
-    const row = new ActionRowBuilder()
-        .addComponents(closeButton);
+                `**Kategoria:** ${ticketType.label}\n\n` +
+
+                "Opisz dokładnie swoją sprawę.\n" +
+                "Obsługa MSWiA odpowie tutaj tak szybko, jak będzie to możliwe.\n\n" +
+
+                "📎 Możesz przesłać screeny lub inne dowody.\n\n" +
+
+                "🔒 Po zakończeniu sprawy użyj przycisku **Zamknij ticket**."
+            )
+            .setColor(
+                0x123B6D
+            )
+            .setFooter({
+                text:
+                    "MSWiA • Centrum Obsługi"
+            });
+
+    const closeButton =
+        new ButtonBuilder()
+            .setCustomId(
+                "close_ticket"
+            )
+            .setLabel(
+                "Zamknij ticket"
+            )
+            .setEmoji(
+                "🔒"
+            )
+            .setStyle(
+                ButtonStyle.Danger
+            );
+
+    const row =
+        new ActionRowBuilder()
+            .addComponents(
+                closeButton
+            );
 
     await ticketChannel.send({
-        content: `${user}`,
-        embeds: [embed],
-        components: [row]
+        content:
+            `${user}`,
+
+        embeds: [
+            embed
+        ],
+
+        components: [
+            row
+        ]
     });
 
     await interaction.reply({
         content:
             `✅ Utworzono ticket: ${ticketChannel}`,
+
         ephemeral: true
     });
 
@@ -858,7 +1299,8 @@ async function createTicket(interaction, ticketType) {
 
 async function closeTicket(interaction) {
 
-    const channel = interaction.channel;
+    const channel =
+        interaction.channel;
 
     if (
         !channel ||
@@ -867,37 +1309,57 @@ async function closeTicket(interaction) {
     ) {
 
         return interaction.reply({
-            content: "❌ To nie jest kanał ticketu.",
+            content:
+                "❌ To nie jest kanał ticketu.",
             ephemeral: true
         });
     }
 
-    const guild = interaction.guild;
+    const guild =
+        interaction.guild;
 
-    const member = await guild.members.fetch(
-        interaction.user.id
-    );
+    const member =
+        await guild.members.fetch(
+            interaction.user.id
+        );
 
     const isAdmin =
         member.permissions.has(
             PermissionFlagsBits.Administrator
         );
 
-    const adminRole = guild.roles.cache.find(
-        role => role.name === "🔧 Administrator"
-    );
+    const adminRole =
+        getRole(
+            guild,
+            "🔧 Administrator"
+        );
 
-    const moderatorRole = guild.roles.cache.find(
-        role => role.name === "🛠️ Moderator"
-    );
+    const moderatorRole =
+        getRole(
+            guild,
+            "🛠️ Moderator"
+        );
 
     const isStaff =
         isAdmin ||
-        (adminRole && member.roles.cache.has(adminRole.id)) ||
-        (moderatorRole && member.roles.cache.has(moderatorRole.id));
+        (
+            adminRole &&
+            member.roles.cache.has(
+                adminRole.id
+            )
+        ) ||
+        (
+            moderatorRole &&
+            member.roles.cache.has(
+                moderatorRole.id
+            )
+        );
 
     const ticketOwnerId =
-        channel.topic?.replace("ticket:", "");
+        channel.topic?.replace(
+            "ticket:",
+            ""
+        );
 
     if (
         !isStaff &&
@@ -924,11 +1386,15 @@ async function closeTicket(interaction) {
         `📌 Kanał: ${channel.name}`
     );
 
-    setTimeout(async () => {
+    setTimeout(
+        async () => {
 
-        await channel.delete().catch(() => {});
+            await channel.delete()
+                .catch(() => {});
 
-    }, 5000);
+        },
+        5000
+    );
 }
 
 // ======================================================
@@ -942,10 +1408,6 @@ client.on(
         if (!interaction.isButton()) return;
 
         try {
-
-            // -----------------------------
-            // TWORZENIE TICKETU
-            // -----------------------------
 
             if (
                 interaction.customId.startsWith(
@@ -981,10 +1443,6 @@ client.on(
 
                 return;
             }
-
-            // -----------------------------
-            // ZAMYKANIE
-            // -----------------------------
 
             if (
                 interaction.customId ===
@@ -1095,9 +1553,11 @@ client.once(
         console.log(
             "=========================================="
         );
+
         console.log(
             "🇵🇱 MSWiA DISCORD BOT"
         );
+
         console.log(
             "=========================================="
         );
@@ -1129,21 +1589,27 @@ client.once(
                 `🏛️ Serwer: ${guild.name}`
             );
 
+            // 1. ROLE
             await createRoles(
                 guild
             );
 
             await guild.roles.fetch();
 
+            // 2. KANAŁY
             await createStructure(
                 guild
             );
 
             await guild.channels.fetch();
 
-            // Najważniejsze:
-            // szuka stwórz-ticket niezależnie od emoji.
+            // 3. NAJWAŻNIEJSZE
+            // USTAWIENIE WIDOCZNOŚCI
+            await applyChannelPermissions(
+                guild
+            );
 
+            // 4. PANEL TICKETÓW
             await setupTicketPanel(
                 guild
             );
@@ -1156,15 +1622,23 @@ client.once(
             console.log(
                 "=========================================="
             );
+
             console.log(
                 "✅ MSWiA GOTOWE"
             );
+
             console.log(
                 "🎫 SYSTEM TICKETÓW: AKTYWNY"
             );
+
             console.log(
                 "👤 AUTO ROLA OBYWATEL: AKTYWNA"
             );
+
+            console.log(
+                "🔐 SYSTEM WIDOCZNOŚCI: AKTYWNY"
+            );
+
             console.log(
                 "=========================================="
             );
