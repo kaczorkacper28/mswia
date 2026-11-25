@@ -220,9 +220,25 @@ async function submitDecision(interaction, approve) {
 
 async function showDocumentModal(interaction, type) {
     const config = {
-        contract: ["Umowa RP", [field("party", "Strona umowy / pracownik"), field("position", "Stanowisko / zakres"), field("amount", "Wynagrodzenie lub stawka")]],
-        invoice: ["Faktura RP", [field("party", "Nabywca"), field("item", "Nazwa usługi / towaru"), field("amount", "Kwota i waluta")]],
-        receipt: ["Paragon RP", [field("party", "Nabywca (opcjonalnie)", TextInputStyle.Short, false), field("item", "Nazwa usługi / towaru"), field("amount", "Kwota i waluta")]]
+        contract: ["Umowa RP", [
+            field("party", "Strona umowy / pracownik"),
+            field("position", "Stanowisko / zakres", TextInputStyle.Paragraph),
+            field("amount", "Wynagrodzenie lub stawka")
+        ]],
+        invoice: ["Faktura RP – rozliczenie", [
+            field("party", "Nabywca: frakcja / firma"),
+            field("seller", "Wystawca: MSWiA / jednostka"),
+            field("item", "Usługa / towar i opis", TextInputStyle.Paragraph),
+            field("amount", "Kwota łączna i waluta"),
+            field("due", "Termin płatności (DD.MM.RRRR)")
+        ]],
+        receipt: ["Paragon RP – potwierdzenie", [
+            field("party", "Nabywca: frakcja / firma"),
+            field("seller", "Sprzedawca: MSWiA / jednostka"),
+            field("item", "Usługa / towar", TextInputStyle.Paragraph),
+            field("amount", "Kwota łączna i waluta"),
+            field("payment", "Metoda płatności (gotówka / przelew)")
+        ]]
     }[type];
     await interaction.showModal(makeModal("mswia:doc:submit:" + type, config[0], config[1]));
 }
@@ -230,25 +246,59 @@ async function showDocumentModal(interaction, type) {
 async function generateDocument(interaction, type) {
     const config = {
         contract: ["UMOWA RP", "umowa"],
-        invoice: ["FAKTURA RP", "faktura"],
-        receipt: ["PARAGON RP", "paragon"]
+        invoice: ["FAKTURA RP – ROZLICZENIE", "faktura"],
+        receipt: ["PARAGON RP – POTWIERDZENIE", "paragon"]
     }[type];
     const party = interaction.fields.getTextInputValue("party") || "Nie wskazano";
+    const seller = type === "contract" ? "MSWiA RP" : interaction.fields.getTextInputValue("seller");
     const item = interaction.fields.getTextInputValue(type === "contract" ? "position" : "item");
     const amount = interaction.fields.getTextInputValue("amount");
-    const number = "MSWIA-RP-" + new Date().getFullYear() + "-" + Date.now().toString().slice(-6);
-    const rows = type === "contract"
-        ? [["Strony umowy", party], ["Stanowisko / zakres", item], ["Wynagrodzenie / stawka", amount], ["Status", "Wzór do uzupełnienia i zatwierdzenia przez strony"]]
-        : [["Nabywca", party], ["Towar / usługa", item], ["Kwota (dane symulacyjne)", amount], ["Status", "Dokument demonstracyjny — nie stanowi dowodu księgowego"]];
+    const extra = type === "invoice"
+        ? [["Termin płatności", interaction.fields.getTextInputValue("due")], ["Status płatności", "OCZEKUJE NA OPŁACENIE"]]
+        : type === "receipt"
+            ? [["Metoda płatności", interaction.fields.getTextInputValue("payment")], ["Status", "POTWIERDZENIE TRANSAKCJI RP"]]
+            : [["Status", "Wzór do uzupełnienia i zatwierdzenia przez strony"]];
+    const number = (type === "invoice" ? "FV" : type === "receipt" ? "PAR" : "UM") +
+        "/MSWiA/" + new Date().getFullYear() + "/" + Date.now().toString().slice(-6);
+    const rows = [
+        ["Wystawca / sprzedawca", seller],
+        ["Nabywca / druga strona", party],
+        [type === "contract" ? "Stanowisko / zakres" : "Usługa / towar", item],
+        [type === "contract" ? "Wynagrodzenie / stawka" : "Kwota łączna (dane RP)", amount],
+        ["Data wystawienia", new Date().toLocaleDateString("pl-PL")],
+        ...extra
+    ];
     const pdf = await makePdf(config[0], rows, number);
-    const attachment = new AttachmentBuilder(pdf, { name: config[1] + "-" + number + ".pdf" });
-    const embed = new EmbedBuilder().setTitle("📄 Wygenerowano dokument RP")
-        .setDescription("**Numer:** " + number + "\n**Rodzaj:** " + config[0] +
-            "\n\nPlik jest wzorem symulacyjnym na potrzeby serwera. Nie jest dokumentem urzędowym, fakturą VAT ani paragonem fiskalnym.")
-        .setColor(0x123B6D);
-    await interaction.reply({ embeds: [embed], files: [attachment], ephemeral: false });
+    const attachment = new AttachmentBuilder(pdf, { name: config[1] + "-" + number.replaceAll("/", "-") + ".pdf" });
+    const embed = new EmbedBuilder().setTitle("📄 " + config[0])
+        .setDescription("**Numer:** " + number + "\n**Wystawca:** " + seller +
+            "\n**Nabywca:** " + party + "\n**Kwota:** " + amount +
+            (type === "invoice" ? "\n**Termin płatności:** " + interaction.fields.getTextInputValue("due") +
+                "\n**Status:** 🟡 Oczekuje na opłacenie" : "") +
+            "\n\nDokument jest wzorem symulacyjnym na potrzeby serwera RP. Nie stanowi faktury VAT ani paragonu fiskalnego.")
+        .setColor(0x123B6D).setFooter({ text: "MSWiA RP • Rozliczenia między frakcjami i firmami" });
+    const components = type === "invoice" ? [new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId("mswia:invoice:paid:" + number).setLabel("Oznacz jako opłaconą").setEmoji("💰").setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId("mswia:invoice:cancel:" + number).setLabel("Anuluj fakturę").setEmoji("✖️").setStyle(ButtonStyle.Danger)
+    )] : [];
+    await interaction.reply({ embeds: [embed], files: [attachment], components, ephemeral: false });
 }
 
+async function updateInvoiceStatus(interaction, paid) {
+    const member = await interaction.guild.members.fetch(interaction.user.id);
+    if (!canManageEmployees(member)) {
+        return interaction.reply({ content: "❌ Tylko kierownictwo MSWiA może zmieniać status rozliczenia.", ephemeral: true });
+    }
+    const message = interaction.message;
+    const old = message.embeds[0];
+    const description = (old.description || "").replace(
+        /\*\*Status:\*\* [^\n]*/,
+        "**Status:** " + (paid ? "🟢 OPŁACONA" : "🔴 ANULOWANA") + " • " + interaction.user.username
+    );
+    const embed = EmbedBuilder.from(old).setDescription(description).setColor(paid ? 0x238636 : 0xB42318);
+    await message.edit({ embeds: [embed], components: [] });
+    await interaction.reply({ content: paid ? "✅ Oznaczono fakturę jako opłaconą." : "✖️ Faktura została oznaczona jako anulowana.", ephemeral: true });
+}
 
 
 // ======================================================
@@ -466,6 +516,8 @@ function registerFeatureHandlers(client) {
                 if (id === "mswia:doc:contract") return showDocumentModal(interaction, "contract");
                 if (id === "mswia:doc:invoice") return showDocumentModal(interaction, "invoice");
                 if (id === "mswia:doc:receipt") return showDocumentModal(interaction, "receipt");
+                if (id.startsWith("mswia:invoice:paid:")) return updateInvoiceStatus(interaction, true);
+                if (id.startsWith("mswia:invoice:cancel:")) return updateInvoiceStatus(interaction, false);
                 if (id === "mswia:employee:register") return openEmployeeRegistration(interaction);
                 if (id === "mswia:employee:leave") return interaction.showModal(makeModal("mswia:employee:leave:submit", "Wniosek urlopowy MSWiA", [field("leave_dates", "Termin urlopu"), field("leave_reason", "Powód / rodzaj nieobecności", TextInputStyle.Paragraph)]));
                 if (id === "mswia:leave:approve") return decideLeave(interaction, true);
