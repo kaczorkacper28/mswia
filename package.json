@@ -8,7 +8,8 @@
   },
   "dependencies": {
     "discord.js": "^14.22.1",
-    "dotenv": "^17.2.1"
+    "dotenv": "^17.2.1",
+    "pdfkit": "^0.17.2"
   },
   "engines": {
     "node": ">=20.0.0"
