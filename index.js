@@ -10,6 +10,7 @@ const {
 } = require("discord.js");
 
 require("dotenv").config();
+const { setupFeatures, registerFeatureHandlers } = require("./features");
 
 // ======================================================
 // KONFIGURACJA
@@ -1755,6 +1756,9 @@ client.once(
             await setupTicketPanel(
                 guild
             );
+
+            // 5. SYSTEM DECYZJI KADROWYCH I DOKUMENTÓW
+            await setupFeatures(guild);
 
             client.user.setActivity(
                 "MSWiA 🇵🇱"
