@@ -85,7 +85,10 @@ async function setupFeatures(guild) {
     }
     const recent = await panelChannel.messages.fetch({ limit: 100 }).catch(() => null);
     if (recent && recent.some(m => m.author.id === guild.client.user.id &&
-        m.embeds.some(e => e.title === "🇵🇱 MSWiA • KADRY I DOKUMENTY"))) return;
+        m.embeds.some(e => e.title === "🇵🇱 MSWiA • KADRY I DOKUMENTY"))) {
+        await setupEmployeePanel(guild, panelChannel);
+        return;
+    }
 
     const embed = new EmbedBuilder()
         .setTitle("🇵🇱 MSWiA • KADRY I DOKUMENTY")
@@ -107,6 +110,7 @@ async function setupFeatures(guild) {
         new ButtonBuilder().setCustomId("mswia:doc:receipt").setLabel("Paragon RP").setEmoji("🧾").setStyle(ButtonStyle.Secondary)
     );
     await panelChannel.send({ embeds: [embed], components: [row1, row2] });
+    await setupEmployeePanel(guild, panelChannel);
     console.log("✅ Panel kadr i dokumentów MSWiA wysłany.");
 }
 
@@ -245,6 +249,212 @@ async function generateDocument(interaction, type) {
     await interaction.reply({ embeds: [embed], files: [attachment], ephemeral: false });
 }
 
+
+
+// ======================================================
+// AKTA OSOBOWE I OBSŁUGA PRACOWNIKÓW (MSWiA RP)
+// ======================================================
+
+const EMPLOYEE_CATEGORY = "📁 AKTA OSOBOWE";
+const EMPLOYEE_MANAGERS = [
+    "👑 Minister MSWiA",
+    "🏛️ Wiceminister MSWiA",
+    "⭐ Dyrektor",
+    "🛡️ Kierownictwo MSWiA",
+    "🔧 Administrator"
+];
+
+function canManageEmployees(member) {
+    return member.permissions.has(PermissionFlagsBits.Administrator) ||
+        member.roles.cache.some(role => EMPLOYEE_MANAGERS.includes(role.name));
+}
+
+function employeeNumber(userId) {
+    return "MSWIA-PR-" + userId.slice(-6);
+}
+
+async function ensureEmployeeCategory(guild) {
+    let category = guild.channels.cache.find(ch =>
+        ch.type === ChannelType.GuildCategory && ch.name === EMPLOYEE_CATEGORY
+    );
+    if (!category) {
+        category = await guild.channels.create({
+            name: EMPLOYEE_CATEGORY,
+            type: ChannelType.GuildCategory,
+            permissionOverwrites: [
+                { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] }
+            ]
+        });
+    }
+    return category;
+}
+
+async function openEmployeeRegistration(interaction) {
+    const member = await interaction.guild.members.fetch(interaction.user.id);
+    if (!canManageEmployees(member)) {
+        return interaction.reply({ content: "❌ Rejestrację pracowników może prowadzić wyłącznie Minister, Wiceminister, Dyrektor lub Kierownictwo.", ephemeral: true });
+    }
+    return interaction.showModal(makeModal("mswia:employee:register", "Rejestracja pracownika MSWiA", [
+        field("discord_id", "ID użytkownika Discord"),
+        field("full_name", "Imię i nazwisko postaci"),
+        field("position", "Stanowisko / stopień"),
+        field("unit", "Jednostka organizacyjna"),
+        field("start_date", "Data zatrudnienia (DD.MM.RRRR)")
+    ]));
+}
+
+async function registerEmployee(interaction) {
+    const manager = await interaction.guild.members.fetch(interaction.user.id);
+    if (!canManageEmployees(manager)) {
+        return interaction.reply({ content: "❌ Brak uprawnień do rejestracji pracowników.", ephemeral: true });
+    }
+
+    const rawId = interaction.fields.getTextInputValue("discord_id").trim().replace(/[<@!>]/g, "");
+    if (!/^\d{17,20}$/.test(rawId)) {
+        return interaction.reply({ content: "❌ Podaj prawidłowe ID użytkownika Discord (włącz tryb deweloperski i skopiuj ID).", ephemeral: true });
+    }
+    const employee = await interaction.guild.members.fetch(rawId).catch(() => null);
+    if (!employee) {
+        return interaction.reply({ content: "❌ Nie znaleziono tego użytkownika na serwerze.", ephemeral: true });
+    }
+
+    const category = await ensureEmployeeCategory(interaction.guild);
+    const existing = interaction.guild.channels.cache.find(ch =>
+        ch.type === ChannelType.GuildText && ch.parentId === category.id &&
+        ch.topic === "mswia:employee:" + rawId
+    );
+    if (existing) {
+        return interaction.reply({ content: "⚠️ Ten użytkownik ma już akta osobowe: " + existing, ephemeral: true });
+    }
+
+    const fullName = interaction.fields.getTextInputValue("full_name");
+    const position = interaction.fields.getTextInputValue("position");
+    const unit = interaction.fields.getTextInputValue("unit");
+    const startDate = interaction.fields.getTextInputValue("start_date");
+    const role = interaction.guild.roles.cache.find(r => r.name === position);
+    const employeeRole = interaction.guild.roles.cache.find(r => r.name === "👮 Funkcjonariusz");
+
+    const overwrites = [
+        { id: interaction.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
+        { id: employee.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages, PermissionFlagsBits.AttachFiles] }
+    ];
+    for (const roleName of EMPLOYEE_MANAGERS) {
+        const accessRole = interaction.guild.roles.cache.find(r => r.name === roleName);
+        if (accessRole) overwrites.push({
+            id: accessRole.id,
+            allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages]
+        });
+    }
+
+    const channel = await interaction.guild.channels.create({
+        name: "akta-" + employee.user.username.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16),
+        type: ChannelType.GuildText,
+        parent: category.id,
+        topic: "mswia:employee:" + rawId,
+        permissionOverwrites: overwrites
+    });
+
+    if (role) await employee.roles.add(role, "Rejestracja pracownika MSWiA RP");
+    else if (employeeRole) await employee.roles.add(employeeRole, "Rejestracja pracownika MSWiA RP");
+
+    const embed = new EmbedBuilder()
+        .setTitle("📁 AKTA OSOBOWE • MSWiA")
+        .setDescription("**Pracownik:** " + employee + "\n**Imię i nazwisko postaci:** " + fullName +
+            "\n**Numer pracownika:** " + employeeNumber(rawId) +
+            "\n**Stanowisko / stopień:** " + position +
+            "\n**Jednostka:** " + unit +
+            "\n**Data zatrudnienia:** " + startDate +
+            "\n**Status:** 🟢 Aktywny\n\n**Zarejestrował:** " + interaction.user)
+        .setColor(0x123B6D)
+        .setFooter({ text: "MSWiA RP • Historia zatrudnienia jest prowadzona w tym kanale." });
+
+    const actions = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId("mswia:employee:leave").setLabel("Złóż wniosek urlopowy").setEmoji("🌴").setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId("mswia:employee:document").setLabel("Wygeneruj umowę RP").setEmoji("📄").setStyle(ButtonStyle.Secondary)
+    );
+    await channel.send({ content: employee.toString(), embeds: [embed], components: [actions] });
+    await interaction.reply({ content: "✅ Zarejestrowano pracownika. Utworzono prywatne akta: " + channel, ephemeral: true });
+}
+
+async function submitLeaveRequest(interaction) {
+    const member = await interaction.guild.members.fetch(interaction.user.id);
+    const category = interaction.guild.channels.cache.find(ch =>
+        ch.type === ChannelType.GuildCategory && norm(ch.name) === "tickety"
+    );
+    if (!category) return interaction.reply({ content: "❌ Nie znaleziono kategorii ticketów.", ephemeral: true });
+    const employeeFile = interaction.guild.channels.cache.find(ch =>
+        ch.type === ChannelType.GuildText && ch.topic === "mswia:employee:" + interaction.user.id
+    );
+    if (!employeeFile) return interaction.reply({ content: "❌ Nie masz jeszcze zarejestrowanych akt pracowniczych. Skontaktuj się z kierownictwem.", ephemeral: true });
+    await interaction.showModal(makeModal("mswia:employee:leave:submit", "Wniosek urlopowy MSWiA", [
+        field("leave_dates", "Termin urlopu"),
+        field("leave_reason", "Powód / rodzaj nieobecności", TextInputStyle.Paragraph)
+    ]));
+}
+
+async function createLeaveTicket(interaction) {
+    const employeeFile = interaction.guild.channels.cache.find(ch =>
+        ch.type === ChannelType.GuildText && ch.topic === "mswia:employee:" + interaction.user.id
+    );
+    if (!employeeFile) return interaction.reply({ content: "❌ Nie znaleziono Twoich akt pracowniczych.", ephemeral: true });
+    const category = interaction.guild.channels.cache.find(ch =>
+        ch.type === ChannelType.GuildCategory && norm(ch.name) === "tickety"
+    );
+    if (!category) return interaction.reply({ content: "❌ Nie znaleziono kategorii ticketów.", ephemeral: true });
+    const dates = interaction.fields.getTextInputValue("leave_dates");
+    const reason = interaction.fields.getTextInputValue("leave_reason");
+    const overwrites = [
+        { id: interaction.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
+        { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }
+    ];
+    for (const roleName of EMPLOYEE_MANAGERS) {
+        const role = interaction.guild.roles.cache.find(r => r.name === roleName);
+        if (role) overwrites.push({ id: role.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
+    }
+    const ticket = await interaction.guild.channels.create({
+        name: "urlop-" + interaction.user.username.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 18),
+        type: ChannelType.GuildText,
+        parent: category.id,
+        permissionOverwrites: overwrites
+    });
+    const embed = new EmbedBuilder().setTitle("🌴 WNIOSEK URLOPOWY • MSWiA")
+        .setDescription("**Pracownik:** " + interaction.user + "\n**Termin:** " + dates +
+            "\n**Uzasadnienie:**\n" + reason + "\n\n**Status:** 🟡 Oczekuje na decyzję.")
+        .setColor(0xD69E2E);
+    const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId("mswia:leave:approve").setLabel("Zatwierdź").setEmoji("✅").setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId("mswia:leave:reject").setLabel("Odrzuć").setEmoji("❌").setStyle(ButtonStyle.Danger)
+    );
+    await ticket.send({ content: interaction.user.toString(), embeds: [embed], components: [row] });
+    await interaction.reply({ content: "✅ Wniosek urlopowy został wysłany: " + ticket, ephemeral: true });
+}
+
+async function decideLeave(interaction, approve) {
+    const member = await interaction.guild.members.fetch(interaction.user.id);
+    if (!canManageEmployees(member)) return interaction.reply({ content: "❌ Tylko kierownictwo może rozpatrywać wnioski urlopowe.", ephemeral: true });
+    const embed = new EmbedBuilder().setTitle(approve ? "✅ URLOP ZATWIERDZONY" : "❌ URLOP ODRZUCONY")
+        .setDescription("**Decyzję wydał:** " + interaction.user + "\n**Status:** " + (approve ? "Zatwierdzono" : "Odrzucono") +
+            "\n**Data decyzji:** " + new Date().toLocaleString("pl-PL"))
+        .setColor(approve ? 0x238636 : 0xB42318);
+    await interaction.channel.send({ embeds: [embed] });
+    await interaction.reply({ content: approve ? "✅ Wniosek urlopowy zatwierdzony." : "❌ Wniosek urlopowy odrzucony.", ephemeral: true });
+}
+
+async function setupEmployeePanel(guild, panelChannel) {
+    const recent = await panelChannel.messages.fetch({ limit: 100 }).catch(() => null);
+    if (recent && recent.some(m => m.author.id === guild.client.user.id &&
+        m.embeds.some(e => e.title === "🇵🇱 MSWiA • REJESTR PRACOWNIKÓW"))) return;
+
+    const embed = new EmbedBuilder().setTitle("🇵🇱 MSWiA • REJESTR PRACOWNIKÓW")
+        .setDescription("**Kierownictwo:** zarejestruj nowego pracownika, aby utworzyć jego prywatne akta osobowe i przypisać rolę.\n\n**Pracownik:** wniosek urlopowy możesz złożyć po rejestracji.")
+        .setColor(0x123B6D).setFooter({ text: "MSWiA RP • Kadry" });
+    const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId("mswia:employee:register").setLabel("Zarejestruj pracownika").setEmoji("➕").setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId("mswia:employee:leave").setLabel("Wniosek urlopowy").setEmoji("🌴").setStyle(ButtonStyle.Primary)
+    );
+    await panelChannel.send({ embeds: [embed], components: [row] });
+}
+
 function registerFeatureHandlers(client) {
     client.on("interactionCreate", async interaction => {
         try {
@@ -256,6 +466,10 @@ function registerFeatureHandlers(client) {
                 if (id === "mswia:doc:contract") return showDocumentModal(interaction, "contract");
                 if (id === "mswia:doc:invoice") return showDocumentModal(interaction, "invoice");
                 if (id === "mswia:doc:receipt") return showDocumentModal(interaction, "receipt");
+                if (id === "mswia:employee:register") return openEmployeeRegistration(interaction);
+                if (id === "mswia:employee:leave") return interaction.showModal(makeModal("mswia:employee:leave:submit", "Wniosek urlopowy MSWiA", [field("leave_dates", "Termin urlopu"), field("leave_reason", "Powód / rodzaj nieobecności", TextInputStyle.Paragraph)]));
+                if (id === "mswia:leave:approve") return decideLeave(interaction, true);
+                if (id === "mswia:leave:reject") return decideLeave(interaction, false);
             }
             if (interaction.isModalSubmit()) {
                 const id = interaction.customId;
@@ -265,6 +479,8 @@ function registerFeatureHandlers(client) {
                 if (id === "mswia:doc:submit:contract") return generateDocument(interaction, "contract");
                 if (id === "mswia:doc:submit:invoice") return generateDocument(interaction, "invoice");
                 if (id === "mswia:doc:submit:receipt") return generateDocument(interaction, "receipt");
+                if (id === "mswia:employee:register:submit") return registerEmployee(interaction);
+                if (id === "mswia:employee:leave:submit") return createLeaveTicket(interaction);
             }
         } catch (error) {
             console.error("❌ Błąd modułu kadr i dokumentów:", error);
