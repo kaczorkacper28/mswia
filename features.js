@@ -294,7 +294,7 @@ async function openEmployeeRegistration(interaction) {
     if (!canManageEmployees(member)) {
         return interaction.reply({ content: "❌ Rejestrację pracowników może prowadzić wyłącznie Minister, Wiceminister, Dyrektor lub Kierownictwo.", ephemeral: true });
     }
-    return interaction.showModal(makeModal("mswia:employee:register", "Rejestracja pracownika MSWiA", [
+    return interaction.showModal(makeModal("mswia:employee:register:submit", "Rejestracja pracownika MSWiA", [
         field("discord_id", "ID użytkownika Discord"),
         field("full_name", "Imię i nazwisko postaci"),
         field("position", "Stanowisko / stopień"),
