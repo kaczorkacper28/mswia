@@ -165,6 +165,27 @@ const TICKET_TYPES = [
         style: ButtonStyle.Danger
     },
     {
+        id: "wniosek_minister",
+        label: "Wniosek o rolę: Minister",
+        emoji: "👑",
+        style: ButtonStyle.Success,
+        roleRequest: "minister"
+    },
+    {
+        id: "wniosek_wiceminister",
+        label: "Wniosek o rolę: Wiceminister",
+        emoji: "🏛️",
+        style: ButtonStyle.Success,
+        roleRequest: "wiceminister"
+    },
+    {
+        id: "wniosek_dyrektor",
+        label: "Wniosek o rolę: Dyrektor",
+        emoji: "⭐",
+        style: ButtonStyle.Success,
+        roleRequest: "dyrektor"
+    },
+    {
         id: "kierownictwo",
         label: "Kontakt z Kierownictwem",
         emoji: "📨",
@@ -1257,23 +1278,37 @@ async function createTicket(
                 ButtonStyle.Danger
             );
 
-    const row =
-        new ActionRowBuilder()
-            .addComponents(
-                closeButton
-            );
+    const rows = [];
+
+    if (ticketType.roleRequest) {
+        const approveButton = new ButtonBuilder()
+            .setCustomId(`role_approve:${ticketType.roleRequest}`)
+            .setLabel("Zatwierdź wniosek")
+            .setEmoji("✅")
+            .setStyle(ButtonStyle.Success);
+
+        const rejectButton = new ButtonBuilder()
+            .setCustomId(`role_reject:${ticketType.roleRequest}`)
+            .setLabel("Odrzuć wniosek")
+            .setEmoji("❌")
+            .setStyle(ButtonStyle.Danger);
+
+        rows.push(
+            new ActionRowBuilder().addComponents(
+                approveButton,
+                rejectButton
+            )
+        );
+    }
+
+    rows.push(
+        new ActionRowBuilder().addComponents(closeButton)
+    );
 
     await ticketChannel.send({
-        content:
-            `${user}`,
-
-        embeds: [
-            embed
-        ],
-
-        components: [
-            row
-        ]
+        content: `${user}`,
+        embeds: [embed],
+        components: rows
     });
 
     await interaction.reply({
@@ -1441,6 +1476,113 @@ client.on(
                     ticketType
                 );
 
+                return;
+            }
+
+            if (
+                interaction.customId.startsWith("role_approve:") ||
+                interaction.customId.startsWith("role_reject:")
+            ) {
+                const [action, roleKey] = interaction.customId.split(":");
+                const roleNames = {
+                    minister: "👑 Minister MSWiA",
+                    wiceminister: "🏛️ Wiceminister MSWiA",
+                    dyrektor: "⭐ Dyrektor MSWiA"
+                };
+                const targetRoleName = roleNames[roleKey];
+                const channel = interaction.channel;
+
+                if (!targetRoleName || !channel?.name.startsWith("ticket-")) {
+                    return interaction.reply({
+                        content: "❌ Nieprawidłowy wniosek kadrowy.",
+                        ephemeral: true
+                    });
+                }
+
+                const member = await interaction.guild.members.fetch(interaction.user.id);
+                const isDecisionMaker =
+                    member.permissions.has(PermissionFlagsBits.Administrator) ||
+                    ["👑 Minister MSWiA", "🏛️ Wiceminister MSWiA"].some(name => {
+                        const role = getRole(interaction.guild, name);
+                        return role && member.roles.cache.has(role.id);
+                    });
+
+                if (!isDecisionMaker) {
+                    return interaction.reply({
+                        content: "❌ Decyzję w sprawie stanowiska może podjąć Minister, Wiceminister lub Administrator.",
+                        ephemeral: true
+                    });
+                }
+
+                const ownerId = channel.topic?.replace("ticket:", "");
+                if (!ownerId || !/^\d{17,20}$/.test(ownerId)) {
+                    return interaction.reply({
+                        content: "❌ Nie można ustalić autora wniosku.",
+                        ephemeral: true
+                    });
+                }
+
+                const applicant = await interaction.guild.members.fetch(ownerId).catch(() => null);
+                if (!applicant) {
+                    return interaction.reply({
+                        content: "❌ Wnioskodawca opuścił serwer. Nie można nadać roli.",
+                        ephemeral: true
+                    });
+                }
+
+                const disabledRows = interaction.message.components.map(row =>
+                    new ActionRowBuilder().addComponents(
+                        row.components.map(component =>
+                            ButtonBuilder.from(component).setDisabled(true)
+                        )
+                    )
+                );
+
+                if (action === "role_approve") {
+                    const hierarchyNames = [
+                        "👑 Minister MSWiA",
+                        "🏛️ Wiceminister MSWiA",
+                        "⭐ Dyrektor MSWiA"
+                    ];
+                    const hierarchyRoles = hierarchyNames
+                        .map(name => getRole(interaction.guild, name))
+                        .filter(Boolean);
+                    const targetRole = getRole(interaction.guild, targetRoleName);
+
+                    if (!targetRole) {
+                        return interaction.reply({
+                            content: `❌ Nie znaleziono roli ${targetRoleName} na serwerze.`,
+                            ephemeral: true
+                        });
+                    }
+
+                    await applicant.roles.remove(
+                        hierarchyRoles.filter(role => role.id !== targetRole.id),
+                        "Zatwierdzony wniosek kadrowy MSWiA"
+                    );
+                    await applicant.roles.add(
+                        targetRole,
+                        "Zatwierdzony wniosek kadrowy MSWiA"
+                    );
+
+                    await interaction.update({ components: disabledRows });
+                    await channel.send(
+                        `✅ **WNIOSEK ZATWIERDZONY**\n👤 Wnioskodawca: <@${ownerId}>\n🏛️ Nadane stanowisko: **${targetRoleName}**\n✍️ Decyzję podjął: ${interaction.user}`
+                    );
+                    await sendTicketLog(
+                        interaction.guild,
+                        `✅ **ZATWIERDZONO WNIOSEK KADROWY**\n👤 Wnioskodawca: <@${ownerId}>\n🏛️ Stanowisko: **${targetRoleName}**\n✍️ Decyzję podjął: ${interaction.user.tag}`
+                    );
+                } else {
+                    await interaction.update({ components: disabledRows });
+                    await channel.send(
+                        `❌ **WNIOSEK ODRZUCONY**\n👤 Wnioskodawca: <@${ownerId}>\n🏛️ Wnioskowane stanowisko: **${targetRoleName}**\n✍️ Decyzję podjął: ${interaction.user}`
+                    );
+                    await sendTicketLog(
+                        interaction.guild,
+                        `❌ **ODRZUCONO WNIOSEK KADROWY**\n👤 Wnioskodawca: <@${ownerId}>\n🏛️ Stanowisko: **${targetRoleName}**\n✍️ Decyzję podjął: ${interaction.user.tag}`
+                    );
+                }
                 return;
             }
 
