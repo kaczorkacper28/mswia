@@ -40,7 +40,7 @@ registerFeatureHandlers(client);
 const ROLES = [
     "👑 Minister MSWiA",
     "🏛️ Wiceminister MSWiA",
-    "⭐ Dyrektor MSWiA",
+    "⭐ Dyrektor",
     "🛡️ Kierownictwo MSWiA",
     "👮 Funkcjonariusz",
     "🆕 Rekrut",
@@ -420,7 +420,7 @@ function getCategoryRoles(categoryName) {
         return [
             "👑 Minister MSWiA",
             "🏛️ Wiceminister MSWiA",
-            "⭐ Dyrektor MSWiA",
+            "⭐ Dyrektor",
             "🛡️ Kierownictwo MSWiA",
             "👮 Funkcjonariusz",
             "🆕 Rekrut",
@@ -436,7 +436,7 @@ function getCategoryRoles(categoryName) {
         return [
             "👑 Minister MSWiA",
             "🏛️ Wiceminister MSWiA",
-            "⭐ Dyrektor MSWiA",
+            "⭐ Dyrektor",
             "🛡️ Kierownictwo MSWiA",
             "👮 Funkcjonariusz",
             "🆕 Rekrut",
@@ -451,7 +451,7 @@ function getCategoryRoles(categoryName) {
         return [
             "👑 Minister MSWiA",
             "🏛️ Wiceminister MSWiA",
-            "⭐ Dyrektor MSWiA",
+            "⭐ Dyrektor",
             "🛡️ Kierownictwo MSWiA",
             "🔧 Administrator",
             "🛠️ Moderator",
@@ -464,7 +464,7 @@ function getCategoryRoles(categoryName) {
         return [
             "👑 Minister MSWiA",
             "🏛️ Wiceminister MSWiA",
-            "⭐ Dyrektor MSWiA",
+            "⭐ Dyrektor",
             "🛡️ Kierownictwo MSWiA",
             "👮 Policja",
             "🔧 Administrator",
@@ -478,7 +478,7 @@ function getCategoryRoles(categoryName) {
         return [
             "👑 Minister MSWiA",
             "🏛️ Wiceminister MSWiA",
-            "⭐ Dyrektor MSWiA",
+            "⭐ Dyrektor",
             "🛡️ Kierownictwo MSWiA",
             "🚒 Państwowa Straż Pożarna",
             "🔧 Administrator",
@@ -492,7 +492,7 @@ function getCategoryRoles(categoryName) {
         return [
             "👑 Minister MSWiA",
             "🏛️ Wiceminister MSWiA",
-            "⭐ Dyrektor MSWiA",
+            "⭐ Dyrektor",
             "🛡️ Kierownictwo MSWiA",
             "🚑 Państwowe Ratownictwo Medyczne",
             "🔧 Administrator",
@@ -506,7 +506,7 @@ function getCategoryRoles(categoryName) {
         return [
             "👑 Minister MSWiA",
             "🏛️ Wiceminister MSWiA",
-            "⭐ Dyrektor MSWiA",
+            "⭐ Dyrektor",
             "🛡️ Kierownictwo MSWiA",
             "🛣️ GDDKiA",
             "🔧 Administrator",
@@ -520,7 +520,7 @@ function getCategoryRoles(categoryName) {
         return [
             "👑 Minister MSWiA",
             "🏛️ Wiceminister MSWiA",
-            "⭐ Dyrektor MSWiA",
+            "⭐ Dyrektor",
             "🛡️ Kierownictwo MSWiA",
             "⛓️ Służba Więzienna",
             "🔧 Administrator",
@@ -534,7 +534,7 @@ function getCategoryRoles(categoryName) {
         return [
             "👑 Minister MSWiA",
             "🏛️ Wiceminister MSWiA",
-            "⭐ Dyrektor MSWiA",
+            "⭐ Dyrektor",
             "🛡️ Kierownictwo MSWiA",
             "🛂 Straż Graniczna",
             "🔧 Administrator",
@@ -548,7 +548,7 @@ function getCategoryRoles(categoryName) {
         return [
             "👑 Minister MSWiA",
             "🏛️ Wiceminister MSWiA",
-            "⭐ Dyrektor MSWiA",
+            "⭐ Dyrektor",
             "🛡️ Kierownictwo MSWiA",
             "🕵️ AWB",
             "🔧 Administrator",
@@ -562,7 +562,7 @@ function getCategoryRoles(categoryName) {
         return [
             "👑 Minister MSWiA",
             "🏛️ Wiceminister MSWiA",
-            "⭐ Dyrektor MSWiA",
+            "⭐ Dyrektor",
             "🛡️ Kierownictwo MSWiA",
             "🚦 Stołeczny Ośrodek Ruchu Drogowego",
             "🔧 Administrator",
@@ -579,7 +579,7 @@ function getCategoryRoles(categoryName) {
             "👮 Funkcjonariusz",
             "👑 Minister MSWiA",
             "🏛️ Wiceminister MSWiA",
-            "⭐ Dyrektor MSWiA",
+            "⭐ Dyrektor",
             "🛡️ Kierownictwo MSWiA",
             "🔧 Administrator",
             "🛠️ Moderator",
@@ -595,7 +595,7 @@ function getCategoryRoles(categoryName) {
             "👮 Funkcjonariusz",
             "👑 Minister MSWiA",
             "🏛️ Wiceminister MSWiA",
-            "⭐ Dyrektor MSWiA",
+            "⭐ Dyrektor",
             "🛡️ Kierownictwo MSWiA",
             "🔧 Administrator",
             "🛠️ Moderator",
@@ -608,7 +608,7 @@ function getCategoryRoles(categoryName) {
         return [
             "👑 Minister MSWiA",
             "🏛️ Wiceminister MSWiA",
-            "⭐ Dyrektor MSWiA",
+            "⭐ Dyrektor",
             "🛡️ Kierownictwo MSWiA",
             "🔧 Administrator",
             "🛠️ Moderator",
@@ -1157,7 +1157,7 @@ async function createTicket(
     const staffRoleNames = [
         "👑 Minister MSWiA",
         "🏛️ Wiceminister MSWiA",
-        "⭐ Dyrektor MSWiA",
+        "⭐ Dyrektor",
         "🛡️ Kierownictwo MSWiA",
         "🔧 Administrator",
         "🛠️ Moderator"
@@ -1490,7 +1490,7 @@ client.on(
                 const roleNames = {
                     minister: "👑 Minister MSWiA",
                     wiceminister: "🏛️ Wiceminister MSWiA",
-                    dyrektor: "⭐ Dyrektor MSWiA"
+                    dyrektor: "⭐ Dyrektor"
                 };
                 const targetRoleName = roleNames[roleKey];
                 const channel = interaction.channel;
@@ -1545,7 +1545,7 @@ client.on(
                     const hierarchyNames = [
                         "👑 Minister MSWiA",
                         "🏛️ Wiceminister MSWiA",
-                        "⭐ Dyrektor MSWiA"
+                        "⭐ Dyrektor"
                     ];
                     const hierarchyRoles = hierarchyNames
                         .map(name => getRole(interaction.guild, name))
