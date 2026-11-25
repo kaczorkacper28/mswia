@@ -14,7 +14,7 @@ const PDFDocument = require("pdfkit");
 const { PassThrough } = require("stream");
 
 const SOURCE_ROLE = "👑 Minister MSWiA";
-const TARGET_ROLE = "⭐ Dyrektor MSWiA";
+const TARGET_ROLE = "⭐ Dyrektor";
 const LEADERSHIP_ROLES = [
     "👑 Minister MSWiA",
     "🏛️ Wiceminister MSWiA",
