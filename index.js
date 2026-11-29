@@ -145,7 +145,7 @@ const TICKET_TYPES = [
     },
     {
         id: "awb",
-        label: "Sprawa AWB",
+        label: "Sprawa ABW",
         emoji: "📨",
         style: ButtonStyle.Primary
     },
