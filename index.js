@@ -6,7 +6,8 @@ const {
     EmbedBuilder,
     ActionRowBuilder,
     ButtonBuilder,
-    ButtonStyle
+    ButtonStyle,
+    PermissionFlagsBits
 } = require("discord.js");
 
 require("dotenv").config();
@@ -339,7 +340,7 @@ const STRUCTURE = [
     {
         category: "🎫 TICKETY",
         channels: [
-            "🧾・stwórz-ticket",
+            "🎫・stwórz-ticket",
             "🔒・archiwum-ticketów"
         ]
     },
@@ -1042,7 +1043,7 @@ async function setupTicketPanel(guild) {
                 "⏭️ Panel ticketów już istnieje."
             );
 
-            return;
+            return false;
         }
     }
 
@@ -1079,6 +1080,8 @@ async function setupTicketPanel(guild) {
     console.log(
         "✅ Panel MSWiA został wysłany."
     );
+
+    return true;
 }
 
 // ======================================================
@@ -1439,9 +1442,28 @@ client.on(
     "interactionCreate",
     async interaction => {
 
-        if (!interaction.isButton()) return;
-
         try {
+
+            if (interaction.isChatInputCommand()) {
+                if (interaction.commandName !== "ustaw-ticket") return;
+
+                if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+                    return interaction.reply({
+                        content: "❌ Tylko administrator może użyć tej komendy.",
+                        ephemeral: true
+                    });
+                }
+
+                await interaction.deferReply({ ephemeral: true });
+                const created = await setupTicketPanel(interaction.guild);
+                return interaction.editReply({
+                    content: created
+                        ? "✅ Panel ticketów został opublikowany na kanale 🎫・stwórz-ticket."
+                        : "ℹ️ Panel ticketów już istnieje na kanale 🎫・stwórz-ticket."
+                });
+            }
+
+            if (!interaction.isButton()) return;
 
             if (
                 interaction.customId.startsWith(
@@ -1727,6 +1749,22 @@ client.once(
 
             await guild.roles.fetch();
             await guild.channels.fetch();
+
+            const ticketCommand = {
+                name: "ustaw-ticket",
+                description: "Opublikuj panel tworzenia ticketów na kanale ticketów."
+            };
+            const registeredCommands = await guild.commands.fetch();
+            const existingTicketCommand = registeredCommands.find(
+                command => command.name === ticketCommand.name
+            );
+            if (existingTicketCommand) {
+                await existingTicketCommand.edit(ticketCommand);
+            } else {
+                await guild.commands.create(ticketCommand);
+            }
+
+            console.log("✅ Zarejestrowano komendę /ustaw-ticket.");
 
             console.log(
                 `🏛️ Serwer: ${guild.name}`
