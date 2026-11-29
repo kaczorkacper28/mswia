@@ -340,6 +340,7 @@ const STRUCTURE = [
         category: "🎫 TICKETY",
         channels: [
             "🎫・stwórz-ticket",
+            "🧾・stwórz-ticket",
             "🔒・archiwum-ticketów"
         ]
     },
@@ -896,41 +897,20 @@ async function createStructure(guild) {
 // ZNAJDOWANIE PANELU TICKETÓW
 // ======================================================
 
+function findTicketPanelChannels(guild) {
+
+    return guild.channels.cache.filter(channel => {
+        if (channel.type !== ChannelType.GuildText) return false;
+
+        const normalized = normalizeChannelName(channel.name);
+        return normalized.endsWith("stworz-ticket") ||
+            (normalized.includes("stworz") && normalized.includes("ticket"));
+    });
+}
+
+// Zachowujemy pojedynczy kanał jako pomocniczy wybór dla pozostałych funkcji.
 function findTicketPanelChannel(guild) {
-
-    const channels =
-        guild.channels.cache.filter(
-            channel =>
-                channel.type === ChannelType.GuildText
-        );
-
-    let channel =
-        channels.find(channel => {
-
-            const normalized =
-                normalizeChannelName(channel.name);
-
-            return normalized.endsWith(
-                "stworz-ticket"
-            );
-        });
-
-    if (!channel) {
-
-        channel =
-            channels.find(channel => {
-
-                const normalized =
-                    normalizeChannelName(channel.name);
-
-                return (
-                    normalized.includes("stworz") &&
-                    normalized.includes("ticket")
-                );
-            });
-    }
-
-    return channel || null;
+    return findTicketPanelChannels(guild).first() || null;
 }
 
 // ======================================================
@@ -987,100 +967,63 @@ function buildTicketRows() {
 
 async function setupTicketPanel(guild) {
 
-    const channel =
-        findTicketPanelChannel(guild);
+    const channels = findTicketPanelChannels(guild);
 
-    if (!channel) {
-
-        console.error(
-            "❌ Nie znaleziono kanału ticketów."
-        );
-
-        return;
+    if (channels.size === 0) {
+        console.error("❌ Nie znaleziono kanału ticketów.");
+        return false;
     }
 
-    console.log(
-        `🎫 Znaleziono panel ticketów: #${channel.name}`
-    );
+    const embed = new EmbedBuilder()
+        .setTitle("🇵🇱 MSWiA • SYSTEM TICKETÓW")
+        .setDescription(
+            "Witaj w centrum obsługi **MSWiA**.\\n\\n" +
+            "Wybierz poniżej odpowiednią kategorię sprawy.\\n\\n" +
+            "**Zasady:**\\n" +
+            "• Wybierz właściwy rodzaj ticketu.\\n" +
+            "• Nie twórz kilku ticketów w tej samej sprawie.\\n" +
+            "• Opisz dokładnie swoją sprawę.\\n" +
+            "• W razie potrzeby dołącz dowody lub screeny.\\n\\n" +
+            "🔒 Po zakończeniu sprawy ticket zostanie zamknięty przez obsługę."
+        )
+        .setColor(0x123B6D)
+        .setFooter({ text: "MSWiA • System Ticketów" });
 
-    const messages =
-        await channel.messages.fetch({
-            limit: 100
-        }).catch(error => {
+    const rows = buildTicketRows();
+    let createdAny = false;
 
-            console.error(
-                "❌ Nie można pobrać wiadomości:",
-                error.message
-            );
+    for (const channel of channels.values()) {
+        console.log(`🎫 Sprawdzanie panelu ticketów: #${channel.name}`);
 
+        const messages = await channel.messages.fetch({ limit: 100 }).catch(error => {
+            console.error(`❌ Nie można pobrać wiadomości z #${channel.name}:`, error.message);
             return null;
         });
 
-    if (messages) {
+        if (!messages) continue;
 
-        const existingPanel =
-            messages.find(
-                message =>
-                    message.author.id ===
-                        client.user.id &&
-                    message.embeds.length > 0 &&
-                    message.components.length > 0 &&
-                    message.components.some(
-                        row =>
-                            row.components.some(
-                                component =>
-                                    component.customId?.startsWith(
-                                        "ticket_"
-                                    )
-                            )
-                    )
-            );
+        const existingPanel = messages.find(message =>
+            message.author.id === client.user.id &&
+            message.embeds.length > 0 &&
+            message.components.length > 0 &&
+            message.components.some(row =>
+                row.components.some(component =>
+                    component.customId?.startsWith("ticket_")
+                )
+            )
+        );
 
         if (existingPanel) {
-
-            console.log(
-                "⏭️ Panel ticketów już istnieje."
-            );
-
-            return false;
+            console.log(`⏭️ Panel ticketów już istnieje na #${channel.name}.`);
+            continue;
         }
+
+        await channel.send({ embeds: [embed], components: rows });
+        console.log(`✅ Panel MSWiA został wysłany na #${channel.name}.`);
+        createdAny = true;
     }
 
-    const embed =
-        new EmbedBuilder()
-            .setTitle(
-                "🇵🇱 MSWiA • SYSTEM TICKETÓW"
-            )
-            .setDescription(
-                "Witaj w centrum obsługi **MSWiA**.\n\n" +
-                "Wybierz poniżej odpowiednią kategorię sprawy.\n\n" +
-
-                "**Zasady:**\n" +
-                "• Wybierz właściwy rodzaj ticketu.\n" +
-                "• Nie twórz kilku ticketów w tej samej sprawie.\n" +
-                "• Opisz dokładnie swoją sprawę.\n" +
-                "• W razie potrzeby dołącz dowody lub screeny.\n\n" +
-
-                "🔒 Po zakończeniu sprawy ticket zostanie zamknięty przez obsługę."
-            )
-            .setColor(0x123B6D)
-            .setFooter({
-                text: "MSWiA • System Ticketów"
-            });
-
-    const rows =
-        buildTicketRows();
-
-    await channel.send({
-        embeds: [embed],
-        components: rows
-    });
-
-    console.log(
-        "✅ Panel MSWiA został wysłany."
-    );
-
-    return true;
+    return createdAny;
 }
 
 // ======================================================
@@ -1457,8 +1400,8 @@ client.on(
                 const created = await setupTicketPanel(interaction.guild);
                 return interaction.editReply({
                     content: created
-                        ? "✅ Panel ticketów został opublikowany na kanale 🎫・stwórz-ticket."
-                        : "ℹ️ Panel ticketów już istnieje na kanale 🎫・stwórz-ticket."
+                        ? "✅ Panel ticketów został opublikowany na dostępnych kanałach 🎫・stwórz-ticket i 🧾・stwórz-ticket."
+                        : "ℹ️ Panele ticketów już istnieją albo nie udało się ich opublikować. Sprawdź logi bota."
                 });
             }
 
