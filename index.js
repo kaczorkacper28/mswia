@@ -167,27 +167,9 @@ const TICKET_TYPES = [
         emoji: "📨",
         style: ButtonStyle.Danger
     },
-    {
-        id: "wniosek_minister",
-        label: "Wniosek o rolę: Minister",
-        emoji: "👑",
-        style: ButtonStyle.Success,
-        roleRequest: "minister"
-    },
-    {
-        id: "wniosek_wiceminister",
-        label: "Wniosek o rolę: Wiceminister",
-        emoji: "🏛️",
-        style: ButtonStyle.Success,
-        roleRequest: "wiceminister"
-    },
-    {
-        id: "wniosek_dyrektor",
-        label: "Wniosek o rolę: Dyrektor",
-        emoji: "⭐",
-        style: ButtonStyle.Success,
-        roleRequest: "dyrektor"
-    },
+
+
+
     {
         id: "kierownictwo",
         label: "Kontakt z Kierownictwem",
