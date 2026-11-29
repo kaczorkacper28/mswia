@@ -6,7 +6,11 @@ const {
     EmbedBuilder,
     ActionRowBuilder,
     ButtonBuilder,
-    ButtonStyle
+    ButtonStyle,
+    ModalBuilder,
+    TextInputBuilder,
+    TextInputStyle,
+    AttachmentBuilder
 } = require("discord.js");
 
 require("dotenv").config();
@@ -1169,7 +1173,7 @@ async function createTicket(
                 category.id,
 
             topic:
-                `ticket:${user.id}`,
+                `ticket:${user.id}|priority:normal|claimed:none`,
 
             permissionOverwrites
         });
@@ -1238,8 +1242,17 @@ async function createTicket(
     }
 
     rows.push(
-        new ActionRowBuilder().addComponents(closeButton)
+        new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId("ticket_priority:low").setLabel("Niski").setEmoji("🟢").setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId("ticket_priority:normal").setLabel("Normalny").setEmoji("🟡").setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId("ticket_priority:high").setLabel("Pilny").setEmoji("🔴").setStyle(ButtonStyle.Danger)
+        )
     );
+    rows.push(new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId("ticket_claim").setLabel("Przejmij ticket").setEmoji("🙋").setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId("ticket_note").setLabel("Prywatna notatka").setEmoji("📝").setStyle(ButtonStyle.Secondary),
+        closeButton
+    ));
 
     await ticketChannel.send({
         content: `${user}`,
@@ -1260,6 +1273,32 @@ async function createTicket(
         `📂 Typ: ${ticketType.label}\n` +
         `📌 Kanał: ${ticketChannel}`
     );
+}
+
+// ======================================================
+// METADANE I UPRAWNIENIA TICKETÓW
+// ======================================================
+
+function getTicketMeta(channel) {
+    const parts = (channel.topic || "").split("|");
+    return {
+        owner: parts[0]?.replace("ticket:", "") || "",
+        priority: parts.find(part => part.startsWith("priority:"))?.split(":")[1] || "normal",
+        claimed: parts.find(part => part.startsWith("claimed:"))?.split(":")[1] || "none"
+    };
+}
+
+function setTicketMeta(channel, changes) {
+    const meta = getTicketMeta(channel);
+    return `ticket:${meta.owner}|priority:${changes.priority || meta.priority}|claimed:${changes.claimed || meta.claimed}`;
+}
+
+function isTicketStaff(member) {
+    return member.permissions.has(PermissionFlagsBits.Administrator) ||
+        member.roles.cache.some(role => [
+            "👑 Minister MSWiA", "🏛️ Wiceminister MSWiA", "⭐ Dyrektor",
+            "🛡️ Kierownictwo MSWiA", "🔧 Administrator", "🛠️ Moderator"
+        ].includes(role.name));
 }
 
 // ======================================================
@@ -1342,28 +1381,44 @@ async function closeTicket(interaction) {
         });
     }
 
+    const ticketMessages = [];
+    let before;
+    for (let page = 0; page < 10; page++) {
+        const batch = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) }).catch(() => null);
+        if (!batch || batch.size === 0) break;
+        ticketMessages.push(...batch.values());
+        before = batch.last().id;
+        if (batch.size < 100) break;
+    }
+    ticketMessages.sort((a, b) => a.createdTimestamp - b.createdTimestamp);
+    const transcript = ticketMessages.map(message => {
+        const stamp = new Date(message.createdTimestamp).toLocaleString("pl-PL");
+        const body = (message.content || "").replace(/\r/g, "");
+        const files = [...message.attachments.values()].map(file => file.url).join(" ");
+        return `[${stamp}] ${message.author.tag}: ${body}${files ? "\\nZałączniki: " + files : ""}`;
+    }).join("\\n");
+    const archive = guild.channels.cache.find(ch =>
+        ch.type === ChannelType.GuildText && normalizeChannelName(ch.name) === "archiwumticketow"
+    );
+    if (archive) {
+        const buffer = Buffer.from(transcript || "Brak wiadomości do zapisania.", "utf8");
+        await archive.send({
+            content: `📁 **TRANSKRYPCJA TICKETU**\\nKanał: **${channel.name}**\\nWłaściciel: <@${ticketOwnerId}>\\nZamknął: ${interaction.user}\\nPriorytet: **${getTicketMeta(channel).priority}**`,
+            files: [new AttachmentBuilder(buffer, { name: `${channel.name}-transkrypcja.txt` })]
+        }).catch(error => console.error("Nie udało się zapisać transkrypcji:", error.message));
+    }
+    const ratingRow = new ActionRowBuilder().addComponents(
+        [1, 2, 3, 4, 5].map(value => new ButtonBuilder()
+            .setCustomId(`ticket_rating:${value}:${channel.id}`)
+            .setLabel(String(value)).setStyle(value >= 4 ? ButtonStyle.Success : ButtonStyle.Secondary))
+    );
     await interaction.reply({
-        content:
-            "🔒 Ticket zostanie zamknięty za **5 sekund**."
+        content: "🔒 Ticket zostanie zamknięty za **5 sekund**. Oceń obsługę w skali 1–5:",
+        components: interaction.user.id === ticketOwnerId ? [ratingRow] : []
     });
-
-    await sendTicketLog(
-        guild,
-
-        `🔒 **ZAMKNIĘTO TICKET**\n` +
-        `👤 Zamknął: ${interaction.user.tag}\n` +
-        `📌 Kanał: ${channel.name}`
-    );
-
-    setTimeout(
-        async () => {
-
-            await channel.delete()
-                .catch(() => {});
-
-        },
-        5000
-    );
+    await sendTicketLog(guild,
+        `🔒 **ZAMKNIĘTO TICKET**\\n👤 Zamknął: ${interaction.user.tag}\\n📌 Kanał: ${channel.name}\\n📁 Transkrypcja: ${archive ? "zapisana w archiwum" : "brak kanału archiwum"}`);
+    setTimeout(async () => { await channel.delete().catch(() => {}); }, 5000);
 }
 
 // ======================================================
@@ -1377,6 +1432,26 @@ client.on(
         try {
 
             if (interaction.isChatInputCommand()) {
+                if (interaction.commandName === "statystyki-ticketow") {
+                    if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) return interaction.reply({ content: "❌ Tylko administrator może wyświetlić statystyki.", ephemeral: true });
+                    const openTickets = interaction.guild.channels.cache.filter(ch => ch.type === ChannelType.GuildText && ch.name.startsWith("ticket-"));
+                    const logChannel = interaction.guild.channels.cache.find(ch => ch.type === ChannelType.GuildText && normalizeChannelName(ch.name) === "logiticketow");
+                    const logs = logChannel ? await logChannel.messages.fetch({ limit: 100 }).catch(() => null) : null;
+                    const closed = logs ? logs.filter(m => m.content.includes("ZAMKNIĘTO TICKET")).size : 0;
+                    const ratings = logs ? logs.map(m => Number(m.content.match(/Ocena: \\*\\*(\\d)\\/5/)?.[1])).filter(n => n >= 1 && n <= 5) : [];
+                    const average = ratings.length ? (ratings.reduce((sum, n) => sum + n, 0) / ratings.length).toFixed(2) : "Brak ocen";
+                    const claimed = openTickets.filter(ch => getTicketMeta(ch).claimed !== "none").size;
+                    const urgent = openTickets.filter(ch => getTicketMeta(ch).priority === "high").size;
+                    const embed = new EmbedBuilder().setTitle("📊 STATYSTYKI TICKETÓW • MSWiA").addFields(
+                        { name: "Otwarte tickety", value: String(openTickets.size), inline: true },
+                        { name: "Zamknięte (ostatnie 100 logów)", value: String(closed), inline: true },
+                        { name: "Przejęte tickety", value: String(claimed), inline: true },
+                        { name: "Pilne tickety", value: String(urgent), inline: true },
+                        { name: "Średnia ocena", value: String(average), inline: true },
+                        { name: "Liczba ocen", value: String(ratings.length), inline: true }
+                    ).setColor(0x123B6D).setTimestamp();
+                    return interaction.reply({ embeds: [embed], ephemeral: true });
+                }
                 if (interaction.commandName !== "ustaw-ticket") return;
 
                 if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
@@ -1395,7 +1470,64 @@ client.on(
                 });
             }
 
+            if (interaction.isModalSubmit() && interaction.customId === "ticket_note_submit") {
+                const channel = interaction.channel;
+                const member = await interaction.guild.members.fetch(interaction.user.id);
+                if (!channel?.name.startsWith("ticket-") || !isTicketStaff(member)) {
+                    return interaction.reply({ content: "❌ Brak uprawnień do dodania notatki.", ephemeral: true });
+                }
+                const note = interaction.fields.getTextInputValue("note");
+                await sendTicketLog(interaction.guild,
+                    `📝 **PRYWATNA NOTATKA ADMINISTRACYJNA**\\nTicket: ${channel}\\nAutor notatki: ${interaction.user.tag}\\nTreść: ${note}`);
+                return interaction.reply({ content: "✅ Prywatna notatka została zapisana w logach ticketów.", ephemeral: true });
+            }
+
             if (!interaction.isButton()) return;
+
+            if (interaction.customId.startsWith("ticket_rating:")) {
+                const [, score, channelId] = interaction.customId.split(":");
+                const value = Number(score);
+                if (!Number.isInteger(value) || value < 1 || value > 5) return interaction.reply({ content: "❌ Nieprawidłowa ocena.", ephemeral: true });
+                await sendTicketLog(interaction.guild, `⭐ **OCENA OBSŁUGI**\\nUżytkownik: ${interaction.user.tag}\\nTicket ID: ${channelId}\\nOcena: **${value}/5**`);
+                return interaction.update({ content: `Dziękujemy za ocenę: **${value}/5** ⭐`, components: [] });
+            }
+
+            if (interaction.customId === "ticket_claim") {
+                const channel = interaction.channel;
+                if (!channel?.name.startsWith("ticket-")) return interaction.reply({ content: "❌ To nie jest ticket.", ephemeral: true });
+                const member = await interaction.guild.members.fetch(interaction.user.id);
+                if (!isTicketStaff(member)) return interaction.reply({ content: "❌ Tylko obsługa może przejąć ticket.", ephemeral: true });
+                const meta = getTicketMeta(channel);
+                if (meta.claimed !== "none" && meta.claimed !== interaction.user.id) return interaction.reply({ content: `⚠️ Ticket jest już przejęty przez <@${meta.claimed}>.`, ephemeral: true });
+                await channel.setTopic(setTicketMeta(channel, { claimed: interaction.user.id }));
+                await interaction.reply({ content: `🙋 ${interaction.user} przejmuje obsługę tego ticketu.` });
+                await sendTicketLog(interaction.guild, `🙋 **TICKET PRZEJĘTY**\\nKanał: ${channel}\\nPracownik: ${interaction.user.tag}`);
+                return;
+            }
+
+            if (interaction.customId.startsWith("ticket_priority:")) {
+                const channel = interaction.channel;
+                const priority = interaction.customId.split(":")[1];
+                if (!channel?.name.startsWith("ticket-") || !["low", "normal", "high"].includes(priority)) return interaction.reply({ content: "❌ Nieprawidłowy ticket lub priorytet.", ephemeral: true });
+                const member = await interaction.guild.members.fetch(interaction.user.id);
+                if (!isTicketStaff(member)) return interaction.reply({ content: "❌ Priorytet może zmieniać tylko obsługa.", ephemeral: true });
+                await channel.setTopic(setTicketMeta(channel, { priority }));
+                const labels = { low: "🟢 Niski", normal: "🟡 Normalny", high: "🔴 Pilny" };
+                await interaction.reply({ content: `Ustawiono priorytet: **${labels[priority]}**.`, ephemeral: true });
+                await sendTicketLog(interaction.guild, `⚑ **ZMIANA PRIORYTETU**\\nTicket: ${channel}\\nPriorytet: ${labels[priority]}\\nZmienił: ${interaction.user.tag}`);
+                return;
+            }
+
+            if (interaction.customId === "ticket_note") {
+                const channel = interaction.channel;
+                if (!channel?.name.startsWith("ticket-")) return interaction.reply({ content: "❌ To nie jest ticket.", ephemeral: true });
+                const member = await interaction.guild.members.fetch(interaction.user.id);
+                if (!isTicketStaff(member)) return interaction.reply({ content: "❌ Prywatne notatki może dodawać tylko obsługa.", ephemeral: true });
+                const modal = new ModalBuilder().setCustomId("ticket_note_submit").setTitle("Prywatna notatka administracji");
+                const field = new TextInputBuilder().setCustomId("note").setLabel("Treść notatki").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1500);
+                modal.addComponents(new ActionRowBuilder().addComponents(field));
+                return interaction.showModal(modal);
+            }
 
             if (
                 interaction.customId.startsWith(
@@ -1694,6 +1826,10 @@ client.once(
                     name: "ustaw-ticket",
                     description: "Opublikuj panel tworzenia ticketów na kanale ticketów."
                 };
+                const statsCommand = {
+                    name: "statystyki-ticketow",
+                    description: "Pokaż statystyki systemu ticketów MSWiA."
+                };
                 const registeredCommands = await guild.commands.fetch();
                 const existingTicketCommand = registeredCommands.find(
                     command => command.name === ticketCommand.name
@@ -1704,7 +1840,10 @@ client.once(
                     await guild.commands.create(ticketCommand);
                 }
 
-                console.log("✅ Zarejestrowano komendę /ustaw-ticket.");
+                const existingStatsCommand = registeredCommands.find(command => command.name === statsCommand.name);
+                if (existingStatsCommand) await existingStatsCommand.edit(statsCommand);
+                else await guild.commands.create(statsCommand);
+                console.log("✅ Zarejestrowano komendy ticketów.");
             } catch (error) {
                 console.error("❌ Nie udało się zarejestrować /ustaw-ticket:", error);
             }
