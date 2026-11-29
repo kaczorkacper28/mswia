@@ -1014,7 +1014,15 @@ async function setupTicketPanel(guild) {
         );
 
         if (existingPanel) {
-            console.log(`⏭️ Panel ticketów już istnieje na #${channel.name}.`);
+            // Aktualizujemy komponenty istniejącego panelu, aby przywrócić
+            // także przyciski wniosków o role: Minister, Wiceminister i Dyrektor.
+            await existingPanel.edit({
+                embeds: existingPanel.embeds,
+                components: rows
+            }).catch(error => {
+                console.error(`❌ Nie udało się zaktualizować panelu na #${channel.name}:`, error.message);
+            });
+            console.log(`🔄 Zaktualizowano panel ticketów na #${channel.name}.`);
             continue;
         }
 
@@ -1495,11 +1503,18 @@ client.on(
                     });
                 }
 
+                // Po rozpatrzeniu wniosku blokujemy wyłącznie przyciski decyzji.
+                // Przycisk „Zamknij ticket” pozostaje aktywny.
                 const disabledRows = interaction.message.components.map(row =>
                     new ActionRowBuilder().addComponents(
-                        row.components.map(component =>
-                            ButtonBuilder.from(component).setDisabled(true)
-                        )
+                        row.components.map(component => {
+                            const customId = component.customId || "";
+                            const isDecisionButton =
+                                customId.startsWith("role_approve:") ||
+                                customId.startsWith("role_reject:");
+                            return ButtonBuilder.from(component)
+                                .setDisabled(isDecisionButton || component.disabled);
+                        })
                     )
                 );
 
