@@ -1749,21 +1749,25 @@ client.once(
             await guild.roles.fetch();
             await guild.channels.fetch();
 
-            const ticketCommand = {
-                name: "ustaw-ticket",
-                description: "Opublikuj panel tworzenia ticketów na kanale ticketów."
-            };
-            const registeredCommands = await guild.commands.fetch();
-            const existingTicketCommand = registeredCommands.find(
-                command => command.name === ticketCommand.name
-            );
-            if (existingTicketCommand) {
-                await existingTicketCommand.edit(ticketCommand);
-            } else {
-                await guild.commands.create(ticketCommand);
-            }
+            try {
+                const ticketCommand = {
+                    name: "ustaw-ticket",
+                    description: "Opublikuj panel tworzenia ticketów na kanale ticketów."
+                };
+                const registeredCommands = await guild.commands.fetch();
+                const existingTicketCommand = registeredCommands.find(
+                    command => command.name === ticketCommand.name
+                );
+                if (existingTicketCommand) {
+                    await existingTicketCommand.edit(ticketCommand);
+                } else {
+                    await guild.commands.create(ticketCommand);
+                }
 
-            console.log("✅ Zarejestrowano komendę /ustaw-ticket.");
+                console.log("✅ Zarejestrowano komendę /ustaw-ticket.");
+            } catch (error) {
+                console.error("❌ Nie udało się zarejestrować /ustaw-ticket:", error);
+            }
 
             console.log(
                 `🏛️ Serwer: ${guild.name}`
