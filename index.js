@@ -1129,10 +1129,9 @@ async function createTicket(
 
     if (!category) {
 
-        return interaction.reply({
+        return interaction.editReply({
             content:
-                "❌ Nie znaleziono kategorii ticketów.",
-            ephemeral: true
+                "❌ Nie znaleziono kategorii ticketów."
         });
     }
 
@@ -1147,10 +1146,9 @@ async function createTicket(
 
     if (existing) {
 
-        return interaction.reply({
+        return interaction.editReply({
             content:
-                `❌ Masz już otwarty ticket: ${existing}`,
-            ephemeral: true
+                `❌ Masz już otwarty ticket: ${existing}`
         });
     }
 
@@ -1314,11 +1312,9 @@ async function createTicket(
         components: rows
     });
 
-    await interaction.reply({
+    await interaction.editReply({
         content:
-            `✅ Utworzono ticket: ${ticketChannel}`,
-
-        ephemeral: true
+            `✅ Utworzono ticket: ${ticketChannel}`
     });
 
     await sendTicketLog(
@@ -1474,6 +1470,8 @@ client.on(
                     });
                 }
 
+                await interaction.deferReply({ ephemeral: true });
+
                 await createTicket(
                     interaction,
                     ticketType
@@ -1608,11 +1606,11 @@ client.on(
                 error
             );
 
-            if (
-                !interaction.replied &&
-                !interaction.deferred
-            ) {
-
+            if (interaction.deferred) {
+                await interaction.editReply({
+                    content: "❌ Wystąpił błąd. Spróbuj ponownie."
+                }).catch(() => {});
+            } else if (!interaction.replied) {
                 await interaction.reply({
                     content:
                         "❌ Wystąpił błąd. Spróbuj ponownie.",
