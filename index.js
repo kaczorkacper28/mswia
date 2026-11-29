@@ -1079,8 +1079,7 @@ async function createTicket(
             channel =>
                 channel.type === ChannelType.GuildText &&
                 channel.parentId === category.id &&
-                channel.topic ===
-                    `ticket:${user.id}`
+                channel.topic?.startsWith(`ticket:${user.id}`)
         );
 
     if (existing) {
@@ -1363,11 +1362,7 @@ async function closeTicket(interaction) {
             )
         );
 
-    const ticketOwnerId =
-        channel.topic?.replace(
-            "ticket:",
-            ""
-        );
+    const ticketOwnerId = getTicketMeta(channel).owner;
 
     if (
         !isStaff &&
@@ -1396,14 +1391,14 @@ async function closeTicket(interaction) {
         const body = (message.content || "").replace(/\r/g, "");
         const files = [...message.attachments.values()].map(file => file.url).join(" ");
         return `[${stamp}] ${message.author.tag}: ${body}${files ? "\\nZałączniki: " + files : ""}`;
-    }).join("\\n");
+    }).join("\n");
     const archive = guild.channels.cache.find(ch =>
         ch.type === ChannelType.GuildText && normalizeChannelName(ch.name) === "archiwumticketow"
     );
     if (archive) {
         const buffer = Buffer.from(transcript || "Brak wiadomości do zapisania.", "utf8");
         await archive.send({
-            content: `📁 **TRANSKRYPCJA TICKETU**\\nKanał: **${channel.name}**\\nWłaściciel: <@${ticketOwnerId}>\\nZamknął: ${interaction.user}\\nPriorytet: **${getTicketMeta(channel).priority}**`,
+            content: `📁 **TRANSKRYPCJA TICKETU**\nKanał: **${channel.name}**\nWłaściciel: <@${ticketOwnerId}>\nZamknął: ${interaction.user}\nPriorytet: **${getTicketMeta(channel).priority}**`,
             files: [new AttachmentBuilder(buffer, { name: `${channel.name}-transkrypcja.txt` })]
         }).catch(error => console.error("Nie udało się zapisać transkrypcji:", error.message));
     }
@@ -1417,7 +1412,7 @@ async function closeTicket(interaction) {
         components: interaction.user.id === ticketOwnerId ? [ratingRow] : []
     });
     await sendTicketLog(guild,
-        `🔒 **ZAMKNIĘTO TICKET**\\n👤 Zamknął: ${interaction.user.tag}\\n📌 Kanał: ${channel.name}\\n📁 Transkrypcja: ${archive ? "zapisana w archiwum" : "brak kanału archiwum"}`);
+        `🔒 **ZAMKNIĘTO TICKET**\n👤 Zamknął: ${interaction.user.tag}\n📌 Kanał: ${channel.name}\n📁 Transkrypcja: ${archive ? "zapisana w archiwum" : "brak kanału archiwum"}`);
     setTimeout(async () => { await channel.delete().catch(() => {}); }, 5000);
 }
 
@@ -1438,7 +1433,7 @@ client.on(
                     const logChannel = interaction.guild.channels.cache.find(ch => ch.type === ChannelType.GuildText && normalizeChannelName(ch.name) === "logiticketow");
                     const logs = logChannel ? await logChannel.messages.fetch({ limit: 100 }).catch(() => null) : null;
                     const closed = logs ? logs.filter(m => m.content.includes("ZAMKNIĘTO TICKET")).size : 0;
-                    const ratings = logs ? logs.map(m => Number(m.content.match(/Ocena: \\*\\*(\\d)\\/5/)?.[1])).filter(n => n >= 1 && n <= 5) : [];
+                    const ratings = logs ? logs.map(m => Number(m.content.match(/Ocena: \*\*(\d)\/5/)?.[1])).filter(n => n >= 1 && n <= 5) : [];
                     const average = ratings.length ? (ratings.reduce((sum, n) => sum + n, 0) / ratings.length).toFixed(2) : "Brak ocen";
                     const claimed = openTickets.filter(ch => getTicketMeta(ch).claimed !== "none").size;
                     const urgent = openTickets.filter(ch => getTicketMeta(ch).priority === "high").size;
@@ -1478,7 +1473,7 @@ client.on(
                 }
                 const note = interaction.fields.getTextInputValue("note");
                 await sendTicketLog(interaction.guild,
-                    `📝 **PRYWATNA NOTATKA ADMINISTRACYJNA**\\nTicket: ${channel}\\nAutor notatki: ${interaction.user.tag}\\nTreść: ${note}`);
+                    `📝 **PRYWATNA NOTATKA ADMINISTRACYJNA**\nTicket: ${channel}\nAutor notatki: ${interaction.user.tag}\nTreść: ${note}`);
                 return interaction.reply({ content: "✅ Prywatna notatka została zapisana w logach ticketów.", ephemeral: true });
             }
 
@@ -1488,7 +1483,7 @@ client.on(
                 const [, score, channelId] = interaction.customId.split(":");
                 const value = Number(score);
                 if (!Number.isInteger(value) || value < 1 || value > 5) return interaction.reply({ content: "❌ Nieprawidłowa ocena.", ephemeral: true });
-                await sendTicketLog(interaction.guild, `⭐ **OCENA OBSŁUGI**\\nUżytkownik: ${interaction.user.tag}\\nTicket ID: ${channelId}\\nOcena: **${value}/5**`);
+                await sendTicketLog(interaction.guild, `⭐ **OCENA OBSŁUGI**\nUżytkownik: ${interaction.user.tag}\nTicket ID: ${channelId}\\nOcena: **${value}/5**`);
                 return interaction.update({ content: `Dziękujemy za ocenę: **${value}/5** ⭐`, components: [] });
             }
 
@@ -1501,7 +1496,7 @@ client.on(
                 if (meta.claimed !== "none" && meta.claimed !== interaction.user.id) return interaction.reply({ content: `⚠️ Ticket jest już przejęty przez <@${meta.claimed}>.`, ephemeral: true });
                 await channel.setTopic(setTicketMeta(channel, { claimed: interaction.user.id }));
                 await interaction.reply({ content: `🙋 ${interaction.user} przejmuje obsługę tego ticketu.` });
-                await sendTicketLog(interaction.guild, `🙋 **TICKET PRZEJĘTY**\\nKanał: ${channel}\\nPracownik: ${interaction.user.tag}`);
+                await sendTicketLog(interaction.guild, `🙋 **TICKET PRZEJĘTY**\nKanał: ${channel}\nPracownik: ${interaction.user.tag}`);
                 return;
             }
 
@@ -1514,7 +1509,7 @@ client.on(
                 await channel.setTopic(setTicketMeta(channel, { priority }));
                 const labels = { low: "🟢 Niski", normal: "🟡 Normalny", high: "🔴 Pilny" };
                 await interaction.reply({ content: `Ustawiono priorytet: **${labels[priority]}**.`, ephemeral: true });
-                await sendTicketLog(interaction.guild, `⚑ **ZMIANA PRIORYTETU**\\nTicket: ${channel}\\nPriorytet: ${labels[priority]}\\nZmienił: ${interaction.user.tag}`);
+                await sendTicketLog(interaction.guild, `⚑ **ZMIANA PRIORYTETU**\nTicket: ${channel}\nPriorytet: ${labels[priority]}\\nZmienił: ${interaction.user.tag}`);
                 return;
             }
 
