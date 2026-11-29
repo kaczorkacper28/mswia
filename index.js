@@ -1691,7 +1691,7 @@ client.on(
 // ======================================================
 
 client.once(
-    "clientReady",
+    "ready",
     async () => {
 
         console.log("");
